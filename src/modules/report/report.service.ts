@@ -106,7 +106,7 @@ export class ReportService {
     }
   }
 
-  // Get participant report
+  //  participant report
   async getParticipantReport(queryDto: ReportQueryDto): Promise<ReportResponse> {
     try {
       const { start_date, end_date, district, block, category, caste, education } = queryDto;
