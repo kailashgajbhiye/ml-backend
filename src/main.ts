@@ -26,14 +26,9 @@ async function bootstrap() {
   
   // Enable CORS for frontend connection
   app.enableCors({
-    origin: [
-      'http://localhost:5174',  
-      'http://localhost:5173',  
-      'http://localhost:3000',  
-      'http://localhost:3001',  
-    ],
+    origin: '*',
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
+    credentials: false,
     allowedHeaders: 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-API-Key',
     exposedHeaders: 'Content-Type, Authorization'
   });
@@ -63,10 +58,10 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document);
 
-  await app.listen(process.env.PORT || 3000);
-  console.log(`Application is running on: http://localhost:${process.env.PORT || 3000}`);
+  await app.listen(process.env.PORT || 5058);
+  console.log(`Application is running on: http://localhost:${process.env.PORT || 5058}`);
   console.log(`Swagger UI: http://localhost:${process.env.PORT || 5058}/api`);
-  console.log(`File uploads available at: http://localhost:${process.env.PORT || 3000}/uploads`);
+  console.log(`File uploads available at: http://localhost:${process.env.PORT || 5058}/uploads`);
   console.log(`CORS enabled for: http://localhost:5174`);
 }
 bootstrap();
