@@ -65,7 +65,7 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT || 3000);
   console.log(`Application is running on: http://localhost:${process.env.PORT || 3000}`);
-  console.log(`Swagger UI: http://localhost:${process.env.PORT || 3000}/api`);
+  console.log(`Swagger UI: http://localhost:${process.env.PORT || 5058}/api`);
   console.log(`File uploads available at: http://localhost:${process.env.PORT || 3000}/uploads`);
   console.log(`CORS enabled for: http://localhost:5174`);
 }
