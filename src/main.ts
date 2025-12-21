@@ -53,6 +53,7 @@ async function bootstrap() {
       { type: 'apiKey', name: 'X-API-Key', in: 'header' },  // Global API Key
       'X-API-Key'
     )
+    .addServer('/tih')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
