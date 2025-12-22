@@ -11,7 +11,7 @@ import { ParticipantModule } from './modules/participant/participant.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { FileUploadModule } from './modules/file-upload/file-upload.module';
 import { ReportModule } from './modules/report/report.module';
-import { DashboardViewModule } from './modules/dashboard-view/dashboard-view.module';
+
 
 @Module({
   imports: [
@@ -30,8 +30,9 @@ import { DashboardViewModule } from './modules/dashboard-view/dashboard-view.mod
     ParticipantModule,
     DashboardModule,
     FileUploadModule,
-    ReportModule,
-    DashboardViewModule
+ReportModule,
+
+    
     
   ],
   controllers: [],

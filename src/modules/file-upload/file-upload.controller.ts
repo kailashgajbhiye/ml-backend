@@ -1,3 +1,4 @@
+// src/modules/file-upload/file-upload.controller.ts
 import { 
   Controller, 
   Post, 
@@ -26,33 +27,22 @@ export class FileUploadController {
   constructor(private readonly fileUploadService: FileUploadService) {}
 
   @Post('upload')
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, ApiKeyGuard)
   @UseInterceptors(FileInterceptor('file'))
   @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ 
     summary: 'Upload single file', 
-    description: 'Upload a single file. Supports images and documents. Requires JWT token and API key.' 
+    description: 'Upload a single file. Requires JWT token and API key.' 
   })
-  @ApiConsumes('multipart/form-data')
   @ApiResponse({ 
     status: 201, 
-    description: 'File uploaded successfully',
-    schema: {
-      example: {
-        file_url: "http://localhost:3000/uploads/image_1234567890_abc123def456.jpg",
-        file_name: "image_1234567890_abc123def456.jpg",
-        file_size: 123456,
-        file_type: "image/jpeg",
-        reference_id: 1,
-        type: "trainer",
-        uploaded_at: "2025-01-01T00:00:00.000Z"
-      }
-    }
+    description: 'File uploaded successfully' 
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async uploadFile(
+  async uploadSingleFile(
     @UploadedFile() file: Express.Multer.File,
     @Body() uploadDto: FileUploadDto
   ) {
@@ -60,30 +50,17 @@ export class FileUploadController {
   }
 
   @Post('upload-multiple')
-  @UseGuards(AuthGuard)
-  @UseInterceptors(FilesInterceptor('files', 10)) // Maximum 10 files
+  @UseGuards(AuthGuard, ApiKeyGuard)
+  @UseInterceptors(FilesInterceptor('files', 10))
   @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ 
     summary: 'Upload multiple files', 
-    description: 'Upload multiple files at once. Maximum 10 files. Requires JWT token and API key.' 
+    description: 'Upload up to 10 files at once. Requires JWT token and API key.' 
   })
-  @ApiConsumes('multipart/form-data')
   @ApiResponse({ 
     status: 201, 
-    description: 'Files uploaded successfully',
-    schema: {
-      example: [
-        {
-          file_url: "http://localhost:3000/uploads/image1_1234567890_abc123def456.jpg",
-          file_name: "image1_1234567890_abc123def456.jpg",
-          file_size: 123456,
-          file_type: "image/jpeg",
-          reference_id: 1,
-          type: "trainer",
-          uploaded_at: "2025-01-01T00:00:00.000Z"
-        }
-      ]
-    }
+    description: 'Files uploaded successfully' 
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -97,12 +74,12 @@ export class FileUploadController {
 
   @Get(':filename')
   @ApiOperation({ 
-    summary: 'Get file', 
-    description: 'Download file by filename.' 
+    summary: 'Download file', 
+    description: 'Download file by filename' 
   })
-  @ApiResponse({ status: 200, description: 'File retrieved successfully' })
-  @ApiResponse({ status: 404, description: 'File not found' })
-  async getFile(
+  @ApiResponse({ status: 200, description: 'File downloaded successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  async downloadFile(
     @Param('filename') filename: string,
     @Res() res: Response
   ) {

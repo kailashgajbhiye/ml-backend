@@ -1,5 +1,3 @@
-
-
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -7,24 +5,24 @@ import { ValidationPipe } from '@nestjs/common';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 import * as express from 'express';
+import * as process from 'process';
 
+// Critical Fix: .env file ko project root se load karo (not from dist)
+const envPath = path.resolve(process.cwd(), '.env');
+dotenv.config({ path: envPath });
 
-dotenv.config();
-
-// Log environment variables for debugging
-console.log('=== Environment Variables ===');
-console.log('JWT_SECRET:', process.env.JWT_SECRET ? 'SET' : 'NOT SET');
-console.log('DB_USER:', process.env.DB_USER);
+console.log('=== Environment Check ===');
+console.log('Current working directory:', process.cwd());
+console.log('Env file path:', envPath);
+console.log('JWT_SECRET:', process.env.JWT_SECRET ? 'LOADED (' + process.env.JWT_SECRET.length + ' chars)' : 'NOT LOADED ❌');
 console.log('GLOBAL_API_KEY:', process.env.GLOBAL_API_KEY ? 'SET' : 'NOT SET');
-console.log('==========================');
+console.log('===========================');
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  
-  // Set global prefix
+
   app.setGlobalPrefix('api');
-  
-  // Enable CORS for frontend connection
+
   app.enableCors({
     origin: '*',
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
@@ -32,37 +30,33 @@ async function bootstrap() {
     allowedHeaders: 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-API-Key',
     exposedHeaders: 'Content-Type, Authorization'
   });
-  
-  // Use validation pipe globally
+
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
     transform: true,
   }));
 
-  // Serve static files from uploads directory
-  app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+  // Static uploads
+  // app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+  app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
-  // Swagger setup
+  // Swagger
   const config = new DocumentBuilder()
     .setTitle('Marketplace Literacy Training System Chhattisgarh API')
-    .setDescription('Complete Marketplace Literacy Training System Chhattisgarh with Admin, Trainers, Participants, and Dashboard')
+    .setDescription('Complete system with Admin, Trainers, Participants, Reports & Dashboard')
     .setVersion('1.0')
-    .addBearerAuth()  // For JWT authentication
-    .addApiKey(
-      { type: 'apiKey', name: 'X-API-Key', in: 'header' },  // Global API Key
-      'X-API-Key'
-    )
-    .addServer('/tih')
+    .addBearerAuth()
+    .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'X-API-Key')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document);
 
-  await app.listen(process.env.PORT || 5058);
-  console.log(`Application is running on: http://localhost:${process.env.PORT || 5058}`);
-  console.log(`Swagger UI: http://localhost:${process.env.PORT || 5058}/api`);
-  console.log(`File uploads available at: http://localhost:${process.env.PORT || 5058}/uploads`);
-  console.log(`CORS enabled for: http://localhost:5174`);
+  const port = process.env.PORT || 5058;
+  await app.listen(port);
+  console.log(`🚀 Application running on: http://localhost:${port}`);
+  console.log(`📚 Swagger UI: http://localhost:${port}/api`);
+  console.log(`🖼️  Uploads available at: http://localhost:${port}/uploads`);
 }
 bootstrap();

@@ -42,6 +42,14 @@ export class CreateLocationDto {
   @IsOptional()
   @Length(0, 500)
   address_line?: string;
+
+  @IsNumber()
+  @IsOptional()
+  district_cd?: number;
+
+  @IsNumber()
+  @IsOptional()
+  block_cd?: number;
 }
 
 export class UpdateLocationDto {
@@ -65,10 +73,10 @@ export class UpdateLocationDto {
   @Length(0, 50)
   state?: string;
 
- @IsOptional()
-@IsNumberString()
-@Length(6, 6)
-pincode?: string;
+  @IsString()
+  @IsOptional()
+  @Length(6, 6)
+  pincode?: string;
 
   @IsNumber()
   @IsOptional()
@@ -86,6 +94,14 @@ pincode?: string;
   @IsOptional()
   @Length(0, 500)
   address_line?: string;
+
+  @IsNumber()
+  @IsOptional()
+  district_cd?: number;
+
+  @IsNumber()
+  @IsOptional()
+  block_cd?: number;
 }
 
 export class LocationQueryDto {
@@ -108,6 +124,14 @@ export class LocationQueryDto {
   @IsOptional()
   @IsString()
   pincode?: string;
+
+  @IsOptional()
+  @IsNumber()
+  district_cd?: number;
+
+  @IsOptional()
+  @IsNumber()
+  block_cd?: number;
 
   @IsOptional()
   page?: number;

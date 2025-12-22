@@ -44,7 +44,9 @@ export class LocationController {
           pincode: "495689",
           latitude: 21.5678,
           longitude: 81.2345,
-          address_line: "Main Road, Chingali Village"
+          address_line: "Main Road, Chingali Village",
+          district_cd: 1,
+          block_cd: 1
         }
       }
     }
@@ -63,6 +65,8 @@ export class LocationController {
         latitude: 21.5678,
         longitude: 81.2345,
         address_line: "Main Road, Chingali Village",
+        district_cd: 1,
+        block_cd: 1,
         created_at: '2025-01-01T00:00:00.000Z'
       }
     }
@@ -86,6 +90,8 @@ export class LocationController {
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', type: String })
   @ApiQuery({ name: 'state', required: false, description: 'Filter by state', type: String })
   @ApiQuery({ name: 'pincode', required: false, description: 'Filter by pincode', type: String })
+  @ApiQuery({ name: 'district_cd', required: false, description: 'Filter by district code', type: Number })
+  @ApiQuery({ name: 'block_cd', required: false, description: 'Filter by block code', type: Number })
   @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)', type: Number })
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 10)', type: Number })
   @ApiResponse({ 
@@ -103,6 +109,8 @@ export class LocationController {
           latitude: 21.5678,
           longitude: 81.2345,
           address_line: "Main Road, Chingali Village",
+          district_cd: 1,
+          block_cd: 1,
           created_at: '2025-01-01T00:00:00.000Z'
         }
       ]
@@ -136,6 +144,8 @@ export class LocationController {
         latitude: 21.5678,
         longitude: 81.2345,
         address_line: "Main Road, Chingali Village",
+        district_cd: 1,
+        block_cd: 1,
         created_at: '2025-01-01T00:00:00.000Z'
       }
     }
@@ -169,6 +179,8 @@ export class LocationController {
         latitude: 21.5678,
         longitude: 81.2345,
         address_line: "Main Road, Chingali Village",
+        district_cd: 1,
+        block_cd: 1,
         created_at: '2025-01-01T00:00:00.000Z',
         total_trainings: 5
       }
@@ -198,7 +210,9 @@ export class LocationController {
         value: {
           village: "Chingali Updated",
           latitude: 21.5680,
-          longitude: 81.2350
+          longitude: 81.2350,
+          district_cd: 2,
+          block_cd: 2
         }
       }
     }
@@ -217,6 +231,8 @@ export class LocationController {
         latitude: 21.5680,
         longitude: 81.2350,
         address_line: "Main Road, Chingali Village",
+        district_cd: 2,
+        block_cd: 2,
         created_at: '2025-01-01T00:00:00.000Z'
       }
     }

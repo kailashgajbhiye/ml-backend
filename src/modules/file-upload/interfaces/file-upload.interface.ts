@@ -1,3 +1,4 @@
+// src/modules/file-upload/interfaces/file-upload.interface.ts
 export interface FileUploadResponse {
   file_url: string;
   file_name: string;
@@ -9,7 +10,7 @@ export interface FileUploadResponse {
 }
 
 export interface FileUploadConfig {
-  maxFileSize: number; // in bytes (e.g., 5MB = 5 * 1024 * 1024)
+  maxFileSize: number;
   allowedMimeTypes: string[];
   uploadPath: string;
   maxFiles: number;

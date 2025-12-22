@@ -1,88 +1,18 @@
-import { IsOptional, IsString, IsDateString, IsNumber, IsEnum } from 'class-validator';
-
-export enum ReportType {
-  TRAINING = 'training',
-  PARTICIPANT = 'participant',
-  ATTENDANCE = 'attendance',
-  SUMMARY = 'summary',
-  LOCATION = 'location'
-}
-
-export enum ExportFormat {
-  EXCEL = 'excel',
-  PDF = 'pdf',
-  CSV = 'csv'
-}
+import { IsOptional } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class ReportQueryDto {
-  // Report type
-  @IsEnum(ReportType)
   @IsOptional()
-  type?: ReportType;
-
-  // Location filters
-  @IsOptional()
-  @IsString()
-  district?: string;
+  @Transform(({ value }) => (value ? parseInt(value, 10) : undefined))
+  district_cd?: number;
 
   @IsOptional()
-  @IsString()
-  block?: string;
+  @Transform(({ value }) => (value ? parseInt(value, 10) : undefined))
+  block_cd?: number;
 
   @IsOptional()
-  @IsString()
-  village?: string;
+  from_date?: string; // YYYY-MM-DD format
 
   @IsOptional()
-  @IsString()
-  state?: string;
-
-  // Date filters
-  @IsOptional()
-  @IsDateString()
-  start_date?: string;
-
-  @IsOptional()
-  @IsDateString()
-  end_date?: string;
-
-  // Training filters
-  @IsOptional()
-  @IsString()
-  subject?: string;
-
-  @IsOptional()
-  @IsString()
-  status?: string;
-
-  @IsOptional()
-  @IsNumber()
-  trainer_id?: number;
-
-  // Participant filters
-  @IsOptional()
-  @IsString()
-  category?: string;
-
-  @IsOptional()
-  @IsString()
-  caste?: string;
-
-  @IsOptional()
-  @IsString()
-  education?: string;
-
-  // Export format
-  @IsEnum(ExportFormat)
-  @IsOptional()
-  format?: ExportFormat;
-
-  // Pagination
-  @IsOptional()
-  @IsNumber()
-  page?: number;
-
-  @IsOptional()
-  @IsNumber()
-  limit?: number;
+  to_date?: string; // YYYY-MM-DD format
 }

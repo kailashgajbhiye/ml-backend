@@ -25,7 +25,8 @@ export class TrainerService {
 
       // Generate unique filename
       const uniqueFilename = this.generateUniqueFilename(file.originalname, 'trainer');
-      const uploadPath = './uploads';
+      // const uploadPath = './uploads';
+      const uploadPath = path.join(process.cwd(), 'uploads');
       
       // Create upload directory if it doesn't exist
       if (!fs.existsSync(uploadPath)) {
@@ -38,7 +39,8 @@ export class TrainerService {
       fs.writeFileSync(filePath, file.buffer);
 
       // Create file URL
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/${uniqueFilename}`;
+      // const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/${uniqueFilename}`;
+      const fileUrl = `/uploads/${uniqueFilename}`;
 
       // Update trainer record with photo URL
       await dbPool.query(
@@ -278,6 +280,15 @@ export class TrainerService {
   // Delete trainer
   async deleteTrainer(id: number): Promise<void> {
     try {
+
+      const trainingCheck = await dbPool.query(
+  'SELECT id FROM trainings WHERE trainer_id = $1 LIMIT 1',
+  [id]
+);
+if (trainingCheck.rows.length > 0) {
+  throw new BadRequestException('Cannot delete trainer: assigned to trainings');
+}
+
       const result = await dbPool.query(
         'DELETE FROM trainers WHERE id = $1 RETURNING id',
         [id]

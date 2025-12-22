@@ -48,10 +48,10 @@ export class SubjectService {
 
       // Add search filter
       if (search) {
-        paramCount++;
-        query += ` AND name ILIKE $${paramCount}`;
-        params.push(`%${search}%`);
-      }
+  paramCount++;
+  query += ` AND (name ILIKE $${paramCount} OR description ILIKE $${paramCount})`;
+  params.push(`%${search}%`);
+}
 
       query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
       params.push(parseInt(limit.toString()), (parseInt(page.toString()) - 1) * parseInt(limit.toString()));

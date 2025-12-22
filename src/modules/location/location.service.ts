@@ -7,15 +7,23 @@ import { Location, LocationWithStats } from './interfaces/location.interface';
 export class LocationService {
   // Create new location
   async createLocation(createDto: CreateLocationDto): Promise<Location> {
-    const { village, block, district, state, pincode, latitude, longitude, address_line } = createDto;
+    const { village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd } = createDto;
 
+ 
     try {
+         const existing = await dbPool.query(
+  'SELECT id FROM locations WHERE village = $1 AND block = $2 AND district = $3',
+  [village, block, district]
+);
+if (existing.rows.length > 0) {
+  throw new BadRequestException('Location with same village/block/district already exists');
+}
       // Insert new location
       const result = await dbPool.query(
-        `INSERT INTO locations (village, block, district, state, pincode, latitude, longitude, address_line) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+        `INSERT INTO locations (village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) 
          RETURNING *`,
-        [village, block, district, state, pincode, latitude, longitude, address_line]
+        [village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd]
       );
 
       return result.rows[0];
@@ -27,7 +35,7 @@ export class LocationService {
 
   // Get all locations with optional filters
   async getAllLocations(queryDto: LocationQueryDto = {}): Promise<Location[]> {
-    const { village, block, district, state, pincode, page = 1, limit = 10 } = queryDto;
+    const { village, block, district, state, pincode, district_cd, block_cd, page = 1, limit = 10 } = queryDto;
 
     try {
       let query = `SELECT * FROM locations WHERE 1=1`;
@@ -59,6 +67,16 @@ export class LocationService {
         paramCount++;
         query += ` AND pincode = $${paramCount}`;
         params.push(pincode);
+      }
+      if (district_cd) {
+        paramCount++;
+        query += ` AND district_cd = $${paramCount}`;
+        params.push(district_cd);
+      }
+      if (block_cd) {
+        paramCount++;
+        query += ` AND block_cd = $${paramCount}`;
+        params.push(block_cd);
       }
 
       query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
@@ -131,7 +149,7 @@ export class LocationService {
 
   // Update location
   async updateLocation(id: number, updateDto: UpdateLocationDto): Promise<Location> {
-    const { village, block, district, state, pincode, latitude, longitude, address_line } = updateDto;
+    const { village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd } = updateDto;
 
     try {
       // Build dynamic query
@@ -179,10 +197,20 @@ export class LocationService {
         updates.push(`address_line = $${paramCount}`);
         params.push(address_line);
       }
+      if (district_cd !== undefined) {
+        paramCount++;
+        updates.push(`district_cd = $${paramCount}`);
+        params.push(district_cd);
+      }
+      if (block_cd !== undefined) {
+        paramCount++;
+        updates.push(`block_cd = $${paramCount}`);
+        params.push(block_cd);
+      }
 
       if (updates.length === 0) {
-        // throw new BadRequestException('No fields to update');
-         return await this.getLocationById(id);
+        // No fields to update, return current location
+        return await this.getLocationById(id);
       }
 
       // Add ID parameter
