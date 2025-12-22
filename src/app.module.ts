@@ -17,7 +17,7 @@ import { DashboardViewModule } from './modules/dashboard-view/dashboard-view.mod
   imports: [
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_SECRET || '$124@@psureshkumar%$123',
+      secret: '$124@@psureshkumar%$123',
       signOptions: { 
         expiresIn: 24 * 60 * 60 // 24 hours in seconds (86400 seconds)
       },
