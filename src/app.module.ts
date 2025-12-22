@@ -11,13 +11,13 @@ import { ParticipantModule } from './modules/participant/participant.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { FileUploadModule } from './modules/file-upload/file-upload.module';
 import { ReportModule } from './modules/report/report.module';
-import { DashboardViewModule } from './modules/dashboard-view/dashboard-view.module';
+
 
 @Module({
   imports: [
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_SECRET || '$124@@psureshkumar%$123',
+      secret: '$124@@psureshkumar%$123',
       signOptions: { 
         expiresIn: 24 * 60 * 60 // 24 hours in seconds (86400 seconds)
       },
@@ -30,8 +30,9 @@ import { DashboardViewModule } from './modules/dashboard-view/dashboard-view.mod
     ParticipantModule,
     DashboardModule,
     FileUploadModule,
-    ReportModule,
-    DashboardViewModule
+ReportModule,
+
+    
     
   ],
   controllers: [],

@@ -8,6 +8,8 @@ export interface Location {
   latitude?: number;
   longitude?: number;
   address_line?: string;
+  district_cd?: number;
+  block_cd?: number;
   created_at: Date;
 }
 

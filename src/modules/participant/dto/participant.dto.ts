@@ -27,11 +27,12 @@ export class CreateParticipantDto {
 
 
 
-  @IsOptional()
+@IsOptional()
 @Type(() => Number)
 @IsNumber()
+@Min(10)
+@Max(120)
 age?: number;
-
 
   @IsString()
   @IsOptional()
@@ -72,9 +73,11 @@ export class UpdateParticipantDto {
 
 
 
-  @IsOptional()
+@IsOptional()
 @Type(() => Number)
 @IsNumber()
+@Min(10)
+@Max(120)
 age?: number;
 
 

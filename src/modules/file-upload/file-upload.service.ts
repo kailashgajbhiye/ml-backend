@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException, InternalServerErrorException } from '@nestjs/common';
-import { FileUploadDto, FileDeleteDto } from './dto/file-upload.dto';
+// src/modules/file-upload/file-upload.service.ts
+import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { FileUploadDto } from './dto/file-upload.dto';
 import { FileUploadResponse, FileUploadConfig } from './interfaces/file-upload.interface';
 import { dbPool } from '../../database/db.pool';
 import * as fs from 'fs';
@@ -19,61 +20,50 @@ export class FileUploadService {
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     ],
-    uploadPath: './uploads', // Create this directory
+    uploadPath: './uploads',
     maxFiles: 10
   };
 
   constructor() {
-    // Create upload directory if it doesn't exist
     if (!fs.existsSync(this.config.uploadPath)) {
       fs.mkdirSync(this.config.uploadPath, { recursive: true });
     }
   }
 
-  // Validate file
   private validateFile(file: Express.Multer.File): void {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
 
-    // Check file size
     if (file.size > this.config.maxFileSize) {
       throw new BadRequestException(`File size too large. Maximum size is ${this.config.maxFileSize / (1024 * 1024)}MB`);
     }
 
-    // Check file type
     if (!this.config.allowedMimeTypes.includes(file.mimetype)) {
       throw new BadRequestException(`File type not allowed. Allowed types: ${this.config.allowedMimeTypes.join(', ')}`);
     }
   }
 
-  // Generate unique filename
-  private generateUniqueFilename(originalName: string): string {
+  private generateUniqueFilename(originalName: string, type?: string): string {
     const extension = path.extname(originalName);
     const baseName = path.basename(originalName, extension);
     const timestamp = Date.now();
     const randomString = crypto.randomBytes(8).toString('hex');
     
-    return `${baseName}_${timestamp}_${randomString}${extension}`;
+    return `${type || 'general'}_${baseName}_${timestamp}_${randomString}${extension}`;
   }
 
-  // Upload file
   async uploadFile(file: Express.Multer.File, uploadDto: FileUploadDto): Promise<FileUploadResponse> {
     try {
-      // Validate file
       this.validateFile(file);
 
-      // Generate unique filename
-      const uniqueFilename = this.generateUniqueFilename(file.originalname);
+      const uniqueFilename = this.generateUniqueFilename(file.originalname, uploadDto.type);
       const filePath = path.join(this.config.uploadPath, uniqueFilename);
 
-      // Save file to disk
       fs.writeFileSync(filePath, file.buffer);
 
-      // Create file URL
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/${uniqueFilename}`;
+      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:5058'}/uploads/${uniqueFilename}`;
 
-      // Prepare response
       const response: FileUploadResponse = {
         file_url: fileUrl,
         file_name: uniqueFilename,
@@ -84,9 +74,9 @@ export class FileUploadService {
         uploaded_at: new Date()
       };
 
-      // If reference_id and type are provided, save to database
-      if (uploadDto.reference_id && uploadDto.type) {
-        await this.saveFileToDatabase(response);
+      // Automatically save to database table based on type
+      if (uploadDto.type && uploadDto.reference_id) {
+        await this.saveToDatabase(uploadDto.type, uploadDto.reference_id, fileUrl);
       }
 
       return response;
@@ -99,27 +89,6 @@ export class FileUploadService {
     }
   }
 
-  // Save file info to database
-  private async saveFileToDatabase(response: FileUploadResponse): Promise<void> {
-    try {
-      // For different types, we might need different tables
-      // For now, we'll just log it or you can create a files table
-      console.log('File uploaded and saved to database:', response);
-      
-      // You can create a files table and save file info there
-      // Example:
-      // await dbPool.query(
-      //   `INSERT INTO files (file_url, file_name, file_size, file_type, reference_id, type) 
-      //    VALUES ($1, $2, $3, $4, $5, $6)`,
-      //   [response.file_url, response.file_name, response.file_size, response.file_type, response.reference_id, response.type]
-      // );
-    } catch (error) {
-      console.error('Error saving file to database:', error);
-      // Don't throw error here as file is already uploaded
-    }
-  }
-
-  // Upload multiple files
   async uploadMultipleFiles(files: Express.Multer.File[], uploadDto: FileUploadDto): Promise<FileUploadResponse[]> {
     try {
       if (files.length > this.config.maxFiles) {
@@ -142,27 +111,56 @@ export class FileUploadService {
     }
   }
 
-  // Delete file
+  private async saveToDatabase(type: string, referenceId: number, photoUrl: string): Promise<void> {
+    try {
+      if (type === 'training_center') {
+        // referenceId is training_id
+        await dbPool.query(
+          'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
+          [referenceId, photoUrl]
+        );
+      } else if (type === 'participant') {
+        // referenceId is participant_id, fetch training_id
+        const participantResult = await dbPool.query(
+          'SELECT training_id FROM participants WHERE id = $1',
+          [referenceId]
+        );
+        if (participantResult.rows.length === 0) {
+          throw new NotFoundException('Participant not found');
+        }
+        const trainingId = participantResult.rows[0].training_id;
+
+        await dbPool.query(
+          'INSERT INTO training_participant_photos (participant_id, training_id, photo_url, uploaded_at) VALUES ($1, $2, $3, NOW())',
+          [referenceId, trainingId, photoUrl]
+        );
+      }
+      // Add more types if needed in future
+    } catch (error) {
+      console.error('Save to database error:', error);
+      // Don't throw to avoid failing the upload, but log it
+    }
+  }
+
   async deleteFile(fileUrl: string): Promise<void> {
     try {
-      // Extract filename from URL
       const filename = path.basename(fileUrl);
       const filePath = path.join(this.config.uploadPath, filename);
 
-      // Check if file exists
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
       }
 
-      // Remove from database if needed
-      // await dbPool.query('DELETE FROM files WHERE file_name = $1', [filename]);
+      // Remove from photo tables
+      await dbPool.query('DELETE FROM training_center_photos WHERE photo_url = $1', [fileUrl]);
+      await dbPool.query('DELETE FROM training_participant_photos WHERE photo_url = $1', [fileUrl]);
+
     } catch (error) {
       console.error('File delete error:', error);
       throw new InternalServerErrorException('Failed to delete file');
     }
   }
 
-  // Get file by URL
   async getFile(filename: string): Promise<Buffer> {
     try {
       const filePath = path.join(this.config.uploadPath, filename);

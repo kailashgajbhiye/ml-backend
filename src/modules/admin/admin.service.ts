@@ -49,6 +49,7 @@ export class AdminService {
 
       // Generate JWT token
       const token = this.jwtService.sign(payload);
+      console.log('JWT_SECRET value:', process.env.JWT_SECRET);
       
       // Return token and user data (excluding password)
       const { password_hash, ...userWithoutPassword } = admin;
