@@ -1,9 +1,7 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { DashboardService } from './dashboard.service';
 import { DashboardQueryDto } from './dto/dashboard.dto';
-import { AuthGuard } from '../../utils/auth.guard';
-import { ApiKeyGuard } from '../../utils/api-key.guard';
 
 @ApiTags('Dashboard')
 @Controller('dashboard')
@@ -11,12 +9,10 @@ export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('summary')
-  @UseGuards(AuthGuard)
   @ApiOperation({ 
     summary: 'Get dashboard summary', 
-    description: 'Get complete dashboard summary with all counts. Requires JWT token and API key.' 
+    description: 'Get complete dashboard summary with all counts.' 
   })
-  @ApiBearerAuth()
   // Location filters first
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', type: String })
   @ApiQuery({ name: 'block', required: false, description: 'Filter by block', type: String })
@@ -41,19 +37,15 @@ export class DashboardController {
       }
     }
   })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
   async getDashboardSummary(@Query() queryDto: DashboardQueryDto) {
-    return await this.dashboardService.getDashboardSummary(queryDto);
+    return this.dashboardService.getDashboardSummary(queryDto);
   }
 
   @Get('training-stats')
-  @UseGuards(AuthGuard)
   @ApiOperation({ 
     summary: 'Get training statistics', 
-    description: 'Get training statistics by status, subject, and location. Requires JWT token and API key.' 
+    description: 'Get training statistics by status, subject, and location.' 
   })
-  @ApiBearerAuth()
   // Location filters first
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', type: String })
   @ApiQuery({ name: 'block', required: false, description: 'Filter by block', type: String })
@@ -84,19 +76,15 @@ export class DashboardController {
       }
     }
   })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
   async getTrainingStats(@Query() queryDto: DashboardQueryDto) {
-    return await this.dashboardService.getTrainingStats(queryDto);
+    return this.dashboardService.getTrainingStats(queryDto);
   }
 
   @Get('participant-stats')
-  @UseGuards(AuthGuard)
   @ApiOperation({ 
     summary: 'Get participant statistics', 
-    description: 'Get participant statistics by category, caste, education, and attendance. Requires JWT token and API key.' 
+    description: 'Get participant statistics by category, caste, education, and attendance.' 
   })
-  @ApiBearerAuth()
   // Location filters first
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', type: String })
   @ApiQuery({ name: 'block', required: false, description: 'Filter by block', type: String })
@@ -132,19 +120,15 @@ export class DashboardController {
       }
     }
   })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
   async getParticipantStats(@Query() queryDto: DashboardQueryDto) {
-    return await this.dashboardService.getParticipantStats(queryDto);
+    return this.dashboardService.getParticipantStats(queryDto);
   }
 
   @Get('complete')
-  @UseGuards(AuthGuard)
   @ApiOperation({ 
     summary: 'Get complete dashboard data', 
-    description: 'Get complete dashboard data with summary, training stats, and participant stats. Requires JWT token and API key.' 
+    description: 'Get complete dashboard data with summary, training stats, and participant stats.' 
   })
-  @ApiBearerAuth()
   // Location filters first
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', type: String })
   @ApiQuery({ name: 'block', required: false, description: 'Filter by block', type: String })
@@ -167,50 +151,11 @@ export class DashboardController {
           active_trainings: 3,
           completed_trainings: 8,
           scheduled_trainings: 4
-        },
-        training_stats: {
-          by_status: {
-            scheduled: 4,
-            ongoing: 3,
-            completed: 8,
-            cancelled: 0
-          },
-          by_subject: [
-            { subject_name: "Digital Literacy", count: 10 },
-            { subject_name: "Agriculture", count: 5 }
-          ],
-          by_location: [
-            { district: "Khairagarh", count: 8 },
-            { district: "Raipur", count: 7 }
-          ]
-        },
-        participant_stats: {
-          by_category: [
-            { category: "Women", count: 120 },
-            { category: "Youth", count: 80 }
-          ],
-          by_caste: [
-            { caste: "OBC", count: 100 },
-            { caste: "SC", count: 60 },
-            { caste: "General", count: 40 }
-          ],
-          by_education: [
-            { education: "10th", count: 80 },
-            { education: "8th", count: 70 },
-            { education: "12th", count: 50 }
-          ],
-          attendance_stats: {
-            present: 180,
-            absent: 15,
-            late: 5
-          }
         }
       }
     }
   })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
   async getCompleteDashboard(@Query() queryDto: DashboardQueryDto) {
-    return await this.dashboardService.getCompleteDashboard(queryDto);
+    return this.dashboardService.getCompleteDashboard(queryDto);
   }
 }
