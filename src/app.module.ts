@@ -30,7 +30,7 @@ import { ReportModule } from './modules/report/report.module';
     ParticipantModule,
     DashboardModule,
     FileUploadModule,
-ReportModule,
+      ReportModule,
 
     
     
