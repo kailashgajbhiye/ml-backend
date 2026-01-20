@@ -48,6 +48,7 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth()
     .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'X-API-Key')
+    .addServer('/tih')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
