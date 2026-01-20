@@ -1,6 +1,11 @@
-import { Injectable, UnauthorizedException, BadRequestException ,NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { LoginDto } from './dto/login.dto';
-import {AdminCreateDto} from './dto/admin.dto';
+import { AdminCreateDto } from './dto/admin.dto';
 import { dbPool } from '../../database/db.pool';
 import * as bcrypt from 'bcrypt';
 import { AdminUser } from './interface/admin.interface';
@@ -10,15 +15,16 @@ import { JwtService } from '@nestjs/jwt';
 export class AdminService {
   constructor(private readonly jwtService: JwtService) {}
 
-  // Login functionality
+  // ============================
+  // LOGIN
+  // ============================
   async login(loginDto: LoginDto): Promise<{ token: string; user: AdminUser }> {
     const { username, password } = loginDto;
 
     try {
-      // Check if admin exists
       const result = await dbPool.query(
         'SELECT * FROM admin_users WHERE username = $1 AND is_active = true',
-        [username]
+        [username],
       );
 
       if (result.rows.length === 0) {
@@ -26,32 +32,28 @@ export class AdminService {
       }
 
       const admin = result.rows[0];
-      
-      // Check password
-      const isPasswordValid = await bcrypt.compare(password, admin.password_hash);
+
+      const isPasswordValid = await bcrypt.compare(
+        password,
+        admin.password_hash,
+      );
       if (!isPasswordValid) {
         throw new UnauthorizedException('Invalid username or password');
       }
 
-      // Update last login
       await dbPool.query(
         'UPDATE admin_users SET last_login = NOW() WHERE id = $1',
-        [admin.id]
+        [admin.id],
       );
 
-      // Create JWT payload
       const payload = {
         sub: admin.id,
         username: admin.username,
         email: admin.email,
-        role: 'admin'
+        role: 'admin',
       };
 
-      // Generate JWT token
       const token = this.jwtService.sign(payload);
-      console.log('JWT_SECRET value:', process.env.JWT_SECRET);
-      
-      // Return token and user data (excluding password)
       const { password_hash, ...userWithoutPassword } = admin;
       return { token, user: userWithoutPassword };
     } catch (error) {
@@ -60,30 +62,29 @@ export class AdminService {
     }
   }
 
-  // Create new admin
+  // ============================
+  // CREATE ADMIN
+  // ============================
   async createAdmin(createDto: AdminCreateDto): Promise<AdminUser> {
     const { username, password, name, email } = createDto;
 
     try {
-      // Check if username already exists
       const existingUser = await dbPool.query(
         'SELECT id FROM admin_users WHERE username = $1 OR email = $2',
-        [username, email]
+        [username, email],
       );
 
       if (existingUser.rows.length > 0) {
         throw new BadRequestException('Username or email already exists');
       }
 
-      // Hash password
       const hashedPassword = await bcrypt.hash(password, 10);
 
-      // Insert new admin
       const result = await dbPool.query(
-        `INSERT INTO admin_users (username, password_hash, name, email) 
-         VALUES ($1, $2, $3, $4) 
+        `INSERT INTO admin_users (username, password_hash, name, email)
+         VALUES ($1, $2, $3, $4)
          RETURNING *`,
-        [username, hashedPassword, name, email]
+        [username, hashedPassword, name, email],
       );
 
       const { password_hash, ...userWithoutPassword } = result.rows[0];
@@ -94,34 +95,41 @@ export class AdminService {
     }
   }
 
-  // Get all admins (for admin management)
+  // ============================
+  // GET ALL ADMINS
+  // ============================
   async getAllAdmins(): Promise<AdminUser[]> {
     try {
       const result = await dbPool.query(
-        'SELECT id, username, name, email, created_at, last_login, is_active FROM admin_users ORDER BY created_at DESC'
+        `SELECT id, username, name, email, created_at, last_login, is_active
+         FROM admin_users
+         ORDER BY created_at DESC`,
       );
-      
-      return result.rows.map(({ password_hash, ...user }) => user);
+
+      return result.rows;
     } catch (error) {
       console.error('Get all admins error:', error);
       throw new BadRequestException('Failed to fetch admins');
     }
   }
 
-  // Get admin by ID
+  // ============================
+  // GET ADMIN BY ID
+  // ============================
   async getAdminById(id: number): Promise<AdminUser> {
     try {
       const result = await dbPool.query(
-        'SELECT id, username, name, email, created_at, last_login, is_active FROM admin_users WHERE id = $1',
-        [id]
+        `SELECT id, username, name, email, created_at, last_login, is_active
+         FROM admin_users
+         WHERE id = $1`,
+        [id],
       );
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Admin not found');
       }
 
-      const { password_hash, ...user } = result.rows[0];
-      return user;
+      return result.rows[0];
     } catch (error) {
       console.error('Get admin by ID error:', error);
       if (error instanceof NotFoundException) {
@@ -129,5 +137,34 @@ export class AdminService {
       }
       throw new BadRequestException('Failed to fetch admin');
     }
+  }
+
+  // ============================
+  // ✅ ADMIN RESET PASSWORD (NO EMAIL, NO OLD PASSWORD)
+  // ============================
+  async adminResetPassword(
+    userId: number,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    // 1. Check user exists
+    const result = await dbPool.query(
+      'SELECT id FROM admin_users WHERE id = $1 AND is_active = true',
+      [userId],
+    );
+
+    if (result.rows.length === 0) {
+      throw new NotFoundException('User not found');
+    }
+
+    // 2. Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // 3. Update password
+    await dbPool.query(
+      'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, userId],
+    );
+
+    return { message: 'Password reset successfully by admin' };
   }
 }
