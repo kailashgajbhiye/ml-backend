@@ -1,7 +1,17 @@
-import { IsOptional, IsString, IsDateString, IsNumberString, IsNumber } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsDateString,
+  IsNumberString,
+  IsNumber,
+  IsIn
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class DashboardQueryDto {
-  // Location Filters - IN ORDER OF HIERARCHY
+  // ===============================
+  // Location Filters - NAME BASED
+  // ===============================
   @IsOptional()
   @IsString()
   district?: string;
@@ -18,7 +28,20 @@ export class DashboardQueryDto {
   @IsString()
   state?: string;
 
+  // ===============================
+  // Location Filters - CODE BASED (NEW)
+  // ===============================
+  @IsOptional()
+  @IsNumberString()
+  district_cd?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  block_cd?: string;
+
+  // ===============================
   // Date Filters
+  // ===============================
   @IsOptional()
   @IsDateString()
   start_date?: string;
@@ -27,12 +50,16 @@ export class DashboardQueryDto {
   @IsDateString()
   end_date?: string;
 
+  // ===============================
   // Date Range Presets
+  // ===============================
   @IsOptional()
-  @IsString()
+  @IsIn(['last_7_days', 'last_30_days', 'last_90_days', 'this_month', 'this_year'])
   date_range?: 'last_7_days' | 'last_30_days' | 'last_90_days' | 'this_month' | 'this_year';
 
+  // ===============================
   // Training Filters
+  // ===============================
   @IsOptional()
   @IsString()
   subject?: string;
@@ -42,6 +69,7 @@ export class DashboardQueryDto {
   status?: string;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   trainer_id?: number;
 
@@ -49,7 +77,9 @@ export class DashboardQueryDto {
   @IsString()
   training_type?: string;
 
+  // ===============================
   // Participant Filters
+  // ===============================
   @IsOptional()
   @IsString()
   category?: string;
@@ -70,43 +100,57 @@ export class DashboardQueryDto {
   @IsString()
   attendance_status?: string;
 
+  // ===============================
   // Age Group Filters
+  // ===============================
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   age_from?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   age_to?: number;
 
-  // Location Filters 
+  // ===============================
+  // Location Extra Filters
+  // ===============================
   @IsOptional()
   @IsNumberString()
   pincode?: string;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   latitude?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   longitude?: number;
 
+  // ===============================
   // Pagination
+  // ===============================
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   page?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   limit?: number;
 
+  // ===============================
   // Sorting
+  // ===============================
   @IsOptional()
   @IsString()
   sort_by?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(['asc', 'desc'])
   sort_order?: 'asc' | 'desc';
 }

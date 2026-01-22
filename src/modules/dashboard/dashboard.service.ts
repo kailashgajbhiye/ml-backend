@@ -6,101 +6,152 @@ import { DashboardQueryDto } from './dto/dashboard.dto';
 @Injectable()
 export class DashboardService {
   // Build dynamic WHERE conditions
-  private buildConditions(queryDto: DashboardQueryDto = {}): { conditions: string; params: any[] } {
-    const conditions: string[] = ['1=1']; 
-    const params: any[] = [];
-    let paramCount = 0;
+private buildConditions(
+  queryDto: DashboardQueryDto = {}
+): { conditions: string; params: any[] } {
+  const conditions: string[] = ['1=1'];
+  const params: any[] = [];
+  let paramCount = 0;
 
-    // Location filters
-    if (queryDto.district) {
-      paramCount++;
-      conditions.push(`l.district = $${paramCount}`);
-      params.push(queryDto.district);
-    }
-    if (queryDto.block) {
-      paramCount++;
-      conditions.push(`l.block = $${paramCount}`);
-      params.push(queryDto.block);
-    }
-    if (queryDto.village) {
-      paramCount++;
-      conditions.push(`l.village = $${paramCount}`);
-      params.push(queryDto.village);
-    }
-    if (queryDto.state) {
-      paramCount++;
-      conditions.push(`l.state = $${paramCount}`);
-      params.push(queryDto.state);
-    }
-
-    // Date filters
-    if (queryDto.start_date) {
-      paramCount++;
-      conditions.push(`t.start_date >= $${paramCount}`);
-      params.push(new Date(queryDto.start_date));
-    }
-    if (queryDto.end_date) {
-      paramCount++;
-      conditions.push(`t.start_date <= $${paramCount}`);
-      params.push(new Date(queryDto.end_date));
-    }
-
-    // Training filters
-    if (queryDto.subject) {
-      paramCount++;
-      conditions.push(`s.name = $${paramCount}`);
-      params.push(queryDto.subject);
-    }
-    if (queryDto.status) {
-      paramCount++;
-      conditions.push(`t.status = $${paramCount}`);
-      params.push(queryDto.status);
-    }
-    if (queryDto.trainer_id) {
-      paramCount++;
-      conditions.push(`t.trainer_id = $${paramCount}`);
-      params.push(queryDto.trainer_id);
-    }
-
-    // Participant filters
-    if (queryDto.category) {
-      paramCount++;
-      conditions.push(`p.category = $${paramCount}`);
-      params.push(queryDto.category);
-    }
-    if (queryDto.caste) {
-      paramCount++;
-      conditions.push(`p.caste = $${paramCount}`);
-      params.push(queryDto.caste);
-    }
-    if (queryDto.education) {
-      paramCount++;
-      conditions.push(`p.education = $${paramCount}`);
-      params.push(queryDto.education);
-    }
-    if (queryDto.attendance_status) {
-      paramCount++;
-      conditions.push(`p.attendance_status = $${paramCount}`);
-      params.push(queryDto.attendance_status);
-    }
-
-    // Age filters
-    if (queryDto.age_from) {
-      paramCount++;
-      conditions.push(`p.age >= $${paramCount}`);
-      params.push(queryDto.age_from);
-    }
-    if (queryDto.age_to) {
-      paramCount++;
-      conditions.push(`p.age <= $${paramCount}`);
-      params.push(queryDto.age_to);
-    }
-
-    return {
-      conditions: conditions.join(' AND '),
-      params
-    };
+  // =====================================
+  // LOCATION FILTERS (CODE BASED - PRIORITY)
+  // =====================================
+  if (queryDto.district_cd) {
+    paramCount++;
+    conditions.push(`l.district_cd = $${paramCount}`);
+    params.push(queryDto.district_cd);
   }
+
+  if (queryDto.block_cd) {
+    paramCount++;
+    conditions.push(`l.block_cd = $${paramCount}`);
+    params.push(queryDto.block_cd);
+  }
+
+  // =====================================
+  // LOCATION FILTERS (NAME BASED - FALLBACK)
+  // Applied ONLY if code is not provided
+  // =====================================
+  if (!queryDto.district_cd && queryDto.district) {
+    paramCount++;
+    conditions.push(`l.district = $${paramCount}`);
+    params.push(queryDto.district);
+  }
+
+  if (!queryDto.block_cd && queryDto.block) {
+    paramCount++;
+    conditions.push(`l.block = $${paramCount}`);
+    params.push(queryDto.block);
+  }
+
+  if (queryDto.village) {
+    paramCount++;
+    conditions.push(`l.village = $${paramCount}`);
+    params.push(queryDto.village);
+  }
+
+  if (queryDto.state) {
+    paramCount++;
+    conditions.push(`l.state = $${paramCount}`);
+    params.push(queryDto.state);
+  }
+
+  // =====================================
+  // DATE FILTERS
+  // =====================================
+  if (queryDto.start_date) {
+    paramCount++;
+    conditions.push(`t.start_date >= $${paramCount}`);
+    params.push(new Date(queryDto.start_date));
+  }
+
+  if (queryDto.end_date) {
+    paramCount++;
+    conditions.push(`t.start_date <= $${paramCount}`);
+    params.push(new Date(queryDto.end_date));
+  }
+
+  // =====================================
+  // TRAINING FILTERS
+  // =====================================
+  if (queryDto.subject) {
+    paramCount++;
+    conditions.push(`s.name = $${paramCount}`);
+    params.push(queryDto.subject);
+  }
+
+  if (queryDto.status) {
+    paramCount++;
+    conditions.push(`t.status = $${paramCount}`);
+    params.push(queryDto.status);
+  }
+
+  if (queryDto.trainer_id) {
+    paramCount++;
+    conditions.push(`t.trainer_id = $${paramCount}`);
+    params.push(queryDto.trainer_id);
+  }
+
+  if (queryDto.training_type) {
+    paramCount++;
+    conditions.push(`t.training_type = $${paramCount}`);
+    params.push(queryDto.training_type);
+  }
+
+  // =====================================
+  // PARTICIPANT FILTERS
+  // =====================================
+  if (queryDto.category) {
+    paramCount++;
+    conditions.push(`p.category = $${paramCount}`);
+    params.push(queryDto.category);
+  }
+
+  if (queryDto.caste) {
+    paramCount++;
+    conditions.push(`p.caste = $${paramCount}`);
+    params.push(queryDto.caste);
+  }
+
+  if (queryDto.education) {
+    paramCount++;
+    conditions.push(`p.education = $${paramCount}`);
+    params.push(queryDto.education);
+  }
+
+  if (queryDto.gender) {
+    paramCount++;
+    conditions.push(`p.gender = $${paramCount}`);
+    params.push(queryDto.gender);
+  }
+
+  if (queryDto.attendance_status) {
+    paramCount++;
+    conditions.push(`p.attendance_status = $${paramCount}`);
+    params.push(queryDto.attendance_status);
+  }
+
+  // =====================================
+  // AGE FILTERS
+  // =====================================
+  if (queryDto.age_from !== undefined) {
+    paramCount++;
+    conditions.push(`p.age >= $${paramCount}`);
+    params.push(queryDto.age_from);
+  }
+
+  if (queryDto.age_to !== undefined) {
+    paramCount++;
+    conditions.push(`p.age <= $${paramCount}`);
+    params.push(queryDto.age_to);
+  }
+
+  return {
+    conditions: conditions.join(' AND '),
+    params,
+  };
+}
+
 
   // Get dashboard summary
   async getDashboardSummary(queryDto?: DashboardQueryDto): Promise<DashboardSummary> {
