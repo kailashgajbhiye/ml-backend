@@ -28,10 +28,10 @@ private buildConditions(
     params.push(queryDto.block_cd);
   }
 
-  // =====================================
+  // ===================================
   // LOCATION FILTERS (NAME BASED - FALLBACK)
   // Applied ONLY if code is not provided
-  // =====================================
+  // ===================================
   if (!queryDto.district_cd && queryDto.district) {
     paramCount++;
     conditions.push(`l.district = $${paramCount}`);
