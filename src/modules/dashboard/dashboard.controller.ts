@@ -13,7 +13,7 @@ export class DashboardController {
     summary: 'Get dashboard summary', 
     description: 'Get complete dashboard summary with all counts.' 
   })
-  // Location filters first
+  
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', type: String })
   @ApiQuery({ name: 'block', required: false, description: 'Filter by block', type: String })
   @ApiQuery({ name: 'village', required: false, description: 'Filter by village', type: String })
