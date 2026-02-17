@@ -11,6 +11,8 @@ import { ParticipantModule } from './modules/participant/participant.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { FileUploadModule } from './modules/file-upload/file-upload.module';
 import { ReportModule } from './modules/report/report.module';
+
+import { PublicModule } from './modules/public/public.module';
 @Module({
   imports: [
     JwtModule.register({
@@ -29,6 +31,8 @@ import { ReportModule } from './modules/report/report.module';
     DashboardModule,
     FileUploadModule,
       ReportModule,
+      
+      PublicModule,
 
     
     
