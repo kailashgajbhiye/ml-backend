@@ -7,9 +7,9 @@ export const dbPool = new Pool({
   database: process.env.DB_NAME || 'tih1',  
   password: process.env.DB_PASSWORD || 'Vsk_db_iitbhilai@2025',      
   port: parseInt(process.env.DB_PORT ?? '5432'),
-  max: 20, 
-  idleTimeoutMillis: 30000, 
-  connectionTimeoutMillis: 2000, 
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 2000,
 });
 
 
