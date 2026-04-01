@@ -65,112 +65,78 @@ export class ParticipantService {
   }
 
   // Get all participants with optional filters (with JOIN for training details)
-  async getAllParticipants(queryDto: ParticipantQueryDto = {}): Promise<ParticipantWithTrainingDetails[]> {
-    const { 
-      training_id, 
-      name, 
-      category, 
-      caste, 
-      education, 
-      attendance_status, 
-      page = 1, 
-      limit = 10 
-    } = queryDto;
+ async getAllParticipants(
+  queryDto: ParticipantQueryDto = {}
+): Promise<any[]> {
 
-    try {
-      let query = `
-        SELECT 
-          p.*,
-          tr.name as trainer_name,
-          s.name as subject_name,
-          l.village,
-          l.block,
-          l.district,
-          l.state,
-          l.latitude,
-          l.longitude,
-          t.start_date
-        FROM participants p
-        LEFT JOIN trainings t ON p.training_id = t.id
-        LEFT JOIN trainers tr ON t.trainer_id = tr.id
-        LEFT JOIN subjects s ON t.subject_id = s.id
-        LEFT JOIN locations l ON t.location_id = l.id
-        WHERE 1=1
-      `;
-      
-      const params: any[] = [];
-      let paramCount = 0;
+  const {
+    name,
+    category,
+    caste,
+    education,
+    attendance_status,
+    page = 1,
+    limit = 10
+  } = queryDto;
 
-      // Add filters
-      if (training_id) {
-        paramCount++;
-        query += ` AND p.training_id = $${paramCount}`;
-        params.push(training_id);
-      }
-      if (name) {
-        paramCount++;
-        query += ` AND p.name ILIKE $${paramCount}`;
-        params.push(`%${name}%`);
-      }
-      if (category) {
-        paramCount++;
-        query += ` AND p.category ILIKE $${paramCount}`;
-        params.push(`%${category}%`);
-      }
-      if (caste) {
-        paramCount++;
-        query += ` AND p.caste ILIKE $${paramCount}`;
-        params.push(`%${caste}%`);
-      }
-      if (education) {
-        paramCount++;
-        query += ` AND p.education ILIKE $${paramCount}`;
-        params.push(`%${education}%`);
-      }
-      if (attendance_status) {
-        paramCount++;
-        query += ` AND p.attendance_status = $${paramCount}`;
-        params.push(attendance_status);
-      }
+  try {
+    let query = `
+      SELECT * FROM participants p
+      WHERE 1=1
+    `;
 
-      query += ` ORDER BY p.created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-      params.push(parseInt(limit.toString()), (parseInt(page.toString()) - 1) * parseInt(limit.toString()));
+    const params: any[] = [];
+    let paramCount = 0;
 
-      const result = await dbPool.query(query, params);
-      
-      // Convert results to Participant objects with joined data
-      return result.rows.map(row => ({
-        id: row.id,
-        training_id: row.training_id,
-        name: row.name,
-        phone: row.phone,
-        age: row.age,
-        caste: row.caste,
-        education: row.education,
-        category: row.category,
-        profile_image_url: row.profile_image_url,
-        attendance_status: row.attendance_status,
-        created_at: row.created_at,
-        training_details: {
-          trainer_name: row.trainer_name,
-          subject_name: row.subject_name,
-          location_details: {
-            village: row.village,
-            block: row.block,
-            district: row.district,
-            state: row.state,
-            latitude: row.latitude,
-            longitude: row.longitude
-          },
-          start_date: row.start_date
-        }
-      }));
-    } catch (error) {
-      console.error('Get all participants error:', error);
-      throw new BadRequestException('Failed to fetch participants');
+    // 🔍 Filters
+    if (name) {
+      paramCount++;
+      query += ` AND p.name ILIKE $${paramCount}`;
+      params.push(`%${name}%`);
     }
+
+    if (category) {
+      paramCount++;
+      query += ` AND p.category ILIKE $${paramCount}`;
+      params.push(`%${category}%`);
+    }
+
+    if (caste) {
+      paramCount++;
+      query += ` AND p.caste ILIKE $${paramCount}`;
+      params.push(`%${caste}%`);
+    }
+
+    if (education) {
+      paramCount++;
+      query += ` AND p.education ILIKE $${paramCount}`;
+      params.push(`%${education}%`);
+    }
+
+    if (attendance_status) {
+      paramCount++;
+      query += ` AND p.attendance_status = $${paramCount}`;
+      params.push(attendance_status);
+    }
+
+    // 📄 Pagination
+    query += ` LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+
+    params.push(
+      parseInt(limit.toString()),
+      (parseInt(page.toString()) - 1) * parseInt(limit.toString())
+    );
+
+    const result = await dbPool.query(query, params);
+
+    // ✅ Clean response (same as DB)
+    return result.rows;
+
+  } catch (error) {
+    console.error('Get all participants error:', error);
+    throw new BadRequestException('Failed to fetch participants');
   }
-  
+}
 
   // Get participant by ID
   async getParticipantById(id: number): Promise<Participant> {
