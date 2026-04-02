@@ -12,7 +12,6 @@ export const dbPool = new Pool({
   connectionTimeoutMillis: 2000,
 });
 
-
 // Test connection
 dbPool.on('connect', () => {  
   console.log('Database connected successfully');
