@@ -268,11 +268,24 @@ import {
   Query, 
   UseGuards,
   HttpCode,
-  HttpStatus
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBody,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { TrainingService } from './training.service';
-import { CreateTrainingDto, UpdateTrainingDto, TrainingQueryDto, TrainingStatus } from './dto/training.dto';
+import {
+  CreateTrainingDto,
+  UpdateTrainingDto,
+  TrainingQueryDto,
+  TrainingStatus,
+} from './dto/training.dto';
 import { AuthGuard } from '../../utils/auth.guard';
 import { ApiKeyGuard } from '../../utils/api-key.guard';
 
@@ -284,12 +297,13 @@ export class TrainingController {
   @Post()
   @UseGuards(AuthGuard, ApiKeyGuard)  // Auth kept for Create
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ 
-    summary: 'Create new training', 
-    description: 'Create a new training session. Requires JWT token and API key.' 
+  @ApiOperation({
+    summary: 'Create new training',
+    description:
+      'Create a new training session. Requires JWT token and API key.',
   })
   @ApiBearerAuth()
-  @ApiBody({ 
+  @ApiBody({
     type: CreateTrainingDto,
     description: 'New training details',
     examples: {
@@ -299,16 +313,16 @@ export class TrainingController {
           trainer_id: 1,
           subject_id: 1,
           location_id: 1,
-          start_date: "2025-06-27T09:00:00Z",
-          end_date: "2025-06-27T17:00:00Z",
+          start_date: '2025-06-27T09:00:00Z',
+          end_date: '2025-06-27T17:00:00Z',
           max_participants: 50,
-          status: "scheduled"
-        }
-      }
-    }
+          status: 'scheduled',
+        },
+      },
+    },
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Training created successfully',
     schema: {
       example: {
@@ -316,14 +330,14 @@ export class TrainingController {
         trainer_id: 1,
         subject_id: 1,
         location_id: 1,
-        start_date: "2025-06-27T09:00:00.000Z",
-        end_date: "2025-06-27T17:00:00.000Z",
+        start_date: '2025-06-27T09:00:00.000Z',
+        end_date: '2025-06-27T17:00:00.000Z',
         max_participants: 50,
         actual_participants: 0,
-        status: "scheduled",
-        created_at: "2025-01-01T00:00:00.000Z"
-      }
-    }
+        status: 'scheduled',
+        created_at: '2025-01-01T00:00:00.000Z',
+      },
+    },
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -357,15 +371,15 @@ export class TrainingController {
           trainer_id: 1,
           subject_id: 1,
           location_id: 1,
-          start_date: "2025-06-27T09:00:00.000Z",
-          end_date: "2025-06-27T17:00:00.000Z",
+          start_date: '2025-06-27T09:00:00.000Z',
+          end_date: '2025-06-27T17:00:00.000Z',
           max_participants: 50,
           actual_participants: 0,
-          status: "scheduled",
-          created_at: "2025-01-01T00:00:00.000Z"
-        }
-      ]
-    }
+          status: 'scheduled',
+          created_at: '2025-01-01T00:00:00.000Z',
+        },
+      ],
+    },
   })
   // REMOVED: Auth responses (401, 403)
   async getAllTrainings(@Query() queryDto: TrainingQueryDto) {
@@ -380,8 +394,8 @@ export class TrainingController {
   })
   @ApiBearerAuth()
   @ApiParam({ name: 'id', description: 'Training ID', type: Number })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Training details retrieved successfully',
     schema: {
       example: {
@@ -389,14 +403,14 @@ export class TrainingController {
         trainer_id: 1,
         subject_id: 1,
         location_id: 1,
-        start_date: "2025-06-27T09:00:00.000Z",
-        end_date: "2025-06-27T17:00:00.000Z",
+        start_date: '2025-06-27T09:00:00.000Z',
+        end_date: '2025-06-27T17:00:00.000Z',
         max_participants: 50,
         actual_participants: 0,
-        status: "scheduled",
-        created_at: "2025-01-01T00:00:00.000Z"
-      }
-    }
+        status: 'scheduled',
+        created_at: '2025-01-01T00:00:00.000Z',
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'Training not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -413,8 +427,8 @@ export class TrainingController {
   })
   @ApiBearerAuth()
   @ApiParam({ name: 'id', description: 'Training ID', type: Number })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Training with details retrieved successfully',
     schema: {
       example: {
@@ -422,25 +436,25 @@ export class TrainingController {
         trainer_id: 1,
         subject_id: 1,
         location_id: 1,
-        start_date: "2025-06-27T09:00:00.000Z",
-        end_date: "2025-06-27T17:00:00.000Z",
+        start_date: '2025-06-27T09:00:00.000Z',
+        end_date: '2025-06-27T17:00:00.000Z',
         max_participants: 50,
         actual_participants: 0,
-        status: "scheduled",
-        created_at: "2025-01-01T00:00:00.000Z",
-        trainer_name: "John Doe",
-        subject_name: "Digital Literacy",
+        status: 'scheduled',
+        created_at: '2025-01-01T00:00:00.000Z',
+        trainer_name: 'John Doe',
+        subject_name: 'Digital Literacy',
         location_details: {
-          village: "Chingali",
-          block: "Khairagarh",
-          district: "Khairagarh-Chhuikhadan-Gandai",
-          state: "Chhattisgarh",
+          village: 'Chingali',
+          block: 'Khairagarh',
+          district: 'Khairagarh-Chhuikhadan-Gandai',
+          state: 'Chhattisgarh',
           latitude: 21.5678,
-          longitude: 81.2345
+          longitude: 81.2345,
         },
-        total_participants: 0
-      }
-    }
+        total_participants: 0,
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'Training not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -457,21 +471,21 @@ export class TrainingController {
   })
   @ApiBearerAuth()
   @ApiParam({ name: 'id', description: 'Training ID', type: Number })
-  @ApiBody({ 
+  @ApiBody({
     type: UpdateTrainingDto,
     description: 'Fields to update',
     examples: {
       example1: {
         summary: 'Sample update data',
         value: {
-          status: "ongoing",
-          max_participants: 60
-        }
-      }
-    }
+          status: 'ongoing',
+          max_participants: 60,
+        },
+      },
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Training updated successfully',
     schema: {
       example: {
@@ -479,33 +493,39 @@ export class TrainingController {
         trainer_id: 1,
         subject_id: 1,
         location_id: 1,
-        start_date: "2025-06-27T09:00:00.000Z",
-        end_date: "2025-06-27T17:00:00.000Z",
+        start_date: '2025-06-27T09:00:00.000Z',
+        end_date: '2025-06-27T17:00:00.000Z',
         max_participants: 60,
         actual_participants: 0,
-        status: "ongoing",
-        created_at: "2025-01-01T00:00:00.000Z"
-      }
-    }
+        status: 'ongoing',
+        created_at: '2025-01-01T00:00:00.000Z',
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'Training not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async updateTraining(@Param('id') id: number, @Body() updateDto: UpdateTrainingDto) {
+  async updateTraining(
+    @Param('id') id: number,
+    @Body() updateDto: UpdateTrainingDto,
+  ) {
     return await this.trainingService.updateTraining(id, updateDto);
   }
 
   @Delete(':id')
   @UseGuards(AuthGuard, ApiKeyGuard) // Auth kept for Delete
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ 
-    summary: 'Delete training', 
-    description: 'Delete training by ID. Requires JWT token and API key.' 
+  @ApiOperation({
+    summary: 'Delete training',
+    description: 'Delete training by ID. Requires JWT token and API key.',
   })
   @ApiBearerAuth()
   @ApiParam({ name: 'id', description: 'Training ID', type: Number })
   @ApiResponse({ status: 204, description: 'Training deleted successfully' })
-  @ApiResponse({ status: 400, description: 'Cannot delete: training has registered participants' })
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot delete: training has registered participants',
+  })
   @ApiResponse({ status: 404, description: 'Training not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })

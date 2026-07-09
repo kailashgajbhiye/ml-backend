@@ -10,6 +10,7 @@ import { dbPool } from '../../database/db.pool';
 import * as bcrypt from 'bcrypt';
 import { AdminUser } from './interface/admin.interface';
 import { JwtService } from '@nestjs/jwt';
+import { log } from 'console';
 
 @Injectable()
 export class AdminService {
@@ -21,6 +22,8 @@ export class AdminService {
   async login(loginDto: LoginDto): Promise<{ token: string; user: AdminUser }> {
     const { username, password } = loginDto;
 
+    console.log(username, password);
+
     try {
       const result = await dbPool.query(
         'SELECT * FROM admin_users WHERE username = $1 AND is_active = true',
@@ -28,17 +31,21 @@ export class AdminService {
       );
 
       if (result.rows.length === 0) {
-        throw new UnauthorizedException('Invalid username or password');
+        throw new UnauthorizedException('Invalid username');
       }
 
       const admin = result.rows[0];
+
+      console.log(password, admin.password_hash);
 
       const isPasswordValid = await bcrypt.compare(
         password,
         admin.password_hash,
       );
+
+      console.log('Password valid:', isPasswordValid);
       if (!isPasswordValid) {
-        throw new UnauthorizedException('Invalid username or password');
+        throw new UnauthorizedException('Invalid password');
       }
 
       await dbPool.query(

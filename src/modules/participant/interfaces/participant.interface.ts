@@ -3,6 +3,7 @@ import { AttendanceStatus } from '../dto/participant.dto';
 export interface Participant {
   id: number;
   training_id: number;
+  training: string;
   name: string;
   phone?: string;
   age?: number;

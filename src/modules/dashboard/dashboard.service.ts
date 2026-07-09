@@ -1,165 +1,176 @@
 import { Injectable } from '@nestjs/common';
 import { dbPool } from '../../database/db.pool';
-import { DashboardSummary, TrainingStats, ParticipantStats } from './interfaces/dashboard.interface';
+import {
+  DashboardSummary,
+  TrainingStats,
+  ParticipantStats,
+} from './interfaces/dashboard.interface';
 import { DashboardQueryDto } from './dto/dashboard.dto';
 
 @Injectable()
 export class DashboardService {
   // Build dynamic WHERE conditions
-private buildConditions(
-  queryDto: DashboardQueryDto = {}
-): { conditions: string; params: any[] } {
-  const conditions: string[] = ['1=1'];
-  const params: any[] = [];
-  let paramCount = 0;
+  private buildConditions(queryDto: DashboardQueryDto = {}): {
+    conditions: string;
+    params: any[];
+  } {
+    const conditions: string[] = ['1=1'];
+    const params: any[] = [];
+    let paramCount = 0;
 
-  // =====================================
-  // LOCATION FILTERS (CODE BASED - PRIORITY)
-  // =====================================
-  if (queryDto.district_cd) {
-    paramCount++;
-    conditions.push(`l.district_cd = $${paramCount}`);
-    params.push(queryDto.district_cd);
+    // =====================================
+    // LOCATION FILTERS (CODE BASED - PRIORITY)
+    // =====================================
+    if (queryDto.district_cd) {
+      paramCount++;
+      conditions.push(`l.district_cd = $${paramCount}`);
+      params.push(queryDto.district_cd);
+    }
+
+    if (queryDto.block_cd) {
+      paramCount++;
+      conditions.push(`l.block_cd = $${paramCount}`);
+      params.push(queryDto.block_cd);
+    }
+
+    // ===================================
+    // LOCATION FILTERS (NAME BASED - FALLBACK)
+    // Applied ONLY if code is not provided
+    // ===================================
+    if (!queryDto.district_cd && queryDto.district) {
+      paramCount++;
+      conditions.push(`l.district = $${paramCount}`);
+      params.push(queryDto.district);
+    }
+
+    if (!queryDto.block_cd && queryDto.block) {
+      paramCount++;
+      conditions.push(`l.block = $${paramCount}`);
+      params.push(queryDto.block);
+    }
+
+    if (queryDto.village) {
+      paramCount++;
+      conditions.push(`l.village = $${paramCount}`);
+      params.push(queryDto.village);
+    }
+
+    if (queryDto.state) {
+      paramCount++;
+      conditions.push(`l.state = $${paramCount}`);
+      params.push(queryDto.state);
+    }
+
+    // =====================================
+    // DATE FILTERS
+    // =====================================
+    if (queryDto.start_date) {
+      paramCount++;
+      conditions.push(`t.start_date >= $${paramCount}`);
+      params.push(new Date(queryDto.start_date));
+    }
+
+    if (queryDto.end_date) {
+      paramCount++;
+      conditions.push(`t.start_date <= $${paramCount}`);
+      params.push(new Date(queryDto.end_date));
+    }
+
+    // =====================================
+    // TRAINING FILTERS
+    // =====================================
+    if (queryDto.subject) {
+      paramCount++;
+      conditions.push(`s.name = $${paramCount}`);
+      params.push(queryDto.subject);
+    }
+
+    if (queryDto.status) {
+      paramCount++;
+      conditions.push(`t.status = $${paramCount}`);
+      params.push(queryDto.status);
+    }
+
+    if (queryDto.trainer_id) {
+      paramCount++;
+      conditions.push(`t.trainer_id = $${paramCount}`);
+      params.push(queryDto.trainer_id);
+    }
+
+    if (queryDto.training_type) {
+      paramCount++;
+      conditions.push(`t.training_type = $${paramCount}`);
+      params.push(queryDto.training_type);
+    }
+
+    // =====================================
+    // PARTICIPANT FILTERS
+    // =====================================
+    // if (queryDto.category) {
+    //   paramCount++;
+    //   conditions.push(`p.category = $${paramCount}`);
+    //   params.push(queryDto.category);
+    // }
+
+    if (queryDto.caste) {
+      paramCount++;
+      conditions.push(`p.caste = $${paramCount}`);
+      params.push(queryDto.caste);
+    }
+
+    if (queryDto.education) {
+      paramCount++;
+      conditions.push(`p.education = $${paramCount}`);
+      params.push(queryDto.education);
+    }
+
+    // if (queryDto.gender) {
+    //   paramCount++;
+    //   conditions.push(`p.gender = $${paramCount}`);
+    //   params.push(queryDto.gender);
+    // }
+
+    if (queryDto.attendance_status) {
+      paramCount++;
+      conditions.push(`p.attendance_status = $${paramCount}`);
+      params.push(queryDto.attendance_status);
+    }
+
+    // =====================================
+    // AGE FILTERS
+    // =====================================
+    if (queryDto.age_from !== undefined) {
+      paramCount++;
+      conditions.push(`p.age >= $${paramCount}`);
+      params.push(queryDto.age_from);
+    }
+
+    if (queryDto.age_to !== undefined) {
+      paramCount++;
+      conditions.push(`p.age <= $${paramCount}`);
+      params.push(queryDto.age_to);
+    }
+
+    return {
+      conditions: conditions.join(' AND '),
+      params,
+    };
   }
-
-  if (queryDto.block_cd) {
-    paramCount++;
-    conditions.push(`l.block_cd = $${paramCount}`);
-    params.push(queryDto.block_cd);
-  }
-
-  // ===================================
-  // LOCATION FILTERS (NAME BASED - FALLBACK)
-  // Applied ONLY if code is not provided
-  // ===================================
-  if (!queryDto.district_cd && queryDto.district) {
-    paramCount++;
-    conditions.push(`l.district = $${paramCount}`);
-    params.push(queryDto.district);
-  }
-
-  if (!queryDto.block_cd && queryDto.block) {
-    paramCount++;
-    conditions.push(`l.block = $${paramCount}`);
-    params.push(queryDto.block);
-  }
-
-  if (queryDto.village) {
-    paramCount++;
-    conditions.push(`l.village = $${paramCount}`);
-    params.push(queryDto.village);
-  }
-
-  if (queryDto.state) {
-    paramCount++;
-    conditions.push(`l.state = $${paramCount}`);
-    params.push(queryDto.state);
-  }
-
-  // =====================================
-  // DATE FILTERS
-  // =====================================
-  if (queryDto.start_date) {
-    paramCount++;
-    conditions.push(`t.start_date >= $${paramCount}`);
-    params.push(new Date(queryDto.start_date));
-  }
-
-  if (queryDto.end_date) {
-    paramCount++;
-    conditions.push(`t.start_date <= $${paramCount}`);
-    params.push(new Date(queryDto.end_date));
-  }
-
-  // =====================================
-  // TRAINING FILTERS
-  // =====================================
-  if (queryDto.subject) {
-    paramCount++;
-    conditions.push(`s.name = $${paramCount}`);
-    params.push(queryDto.subject);
-  }
-
-  if (queryDto.status) {
-    paramCount++;
-    conditions.push(`t.status = $${paramCount}`);
-    params.push(queryDto.status);
-  }
-
-  if (queryDto.trainer_id) {
-    paramCount++;
-    conditions.push(`t.trainer_id = $${paramCount}`);
-    params.push(queryDto.trainer_id);
-  }
-
-  if (queryDto.training_type) {
-    paramCount++;
-    conditions.push(`t.training_type = $${paramCount}`);
-    params.push(queryDto.training_type);
-  }
-
-  // =====================================
-  // PARTICIPANT FILTERS
-  // =====================================
-  if (queryDto.category) {
-    paramCount++;
-    conditions.push(`p.category = $${paramCount}`);
-    params.push(queryDto.category);
-  }
-
-  if (queryDto.caste) {
-    paramCount++;
-    conditions.push(`p.caste = $${paramCount}`);
-    params.push(queryDto.caste);
-  }
-
-  if (queryDto.education) {
-    paramCount++;
-    conditions.push(`p.education = $${paramCount}`);
-    params.push(queryDto.education);
-  }
-
-  if (queryDto.gender) {
-    paramCount++;
-    conditions.push(`p.gender = $${paramCount}`);
-    params.push(queryDto.gender);
-  }
-
-  if (queryDto.attendance_status) {
-    paramCount++;
-    conditions.push(`p.attendance_status = $${paramCount}`);
-    params.push(queryDto.attendance_status);
-  }
-
-  // =====================================
-  // AGE FILTERS
-  // =====================================
-  if (queryDto.age_from !== undefined) {
-    paramCount++;
-    conditions.push(`p.age >= $${paramCount}`);
-    params.push(queryDto.age_from);
-  }
-
-  if (queryDto.age_to !== undefined) {
-    paramCount++;
-    conditions.push(`p.age <= $${paramCount}`);
-    params.push(queryDto.age_to);
-  }
-
-  return {
-    conditions: conditions.join(' AND '),
-    params,
-  };
-}
-
-
 
   // Get dashboard summary
-  async getDashboardSummary(queryDto?: DashboardQueryDto): Promise<DashboardSummary> {
+  async getDashboardSummary(
+    queryDto?: DashboardQueryDto,
+  ): Promise<DashboardSummary> {
     try {
       const { conditions, params } = this.buildConditions(queryDto);
 
       // Get all counts in parallel
+      //  SELECT COUNT(*) as count FROM participants p
+      // LEFT JOIN trainings t ON p.training_id = t.id
+      // LEFT JOIN locations l ON t.location_id = l.id
+      // LEFT JOIN subjects s ON t.subject_id = s.id
+      // WHERE ${conditions}
+
       const [
         trainerCount,
         subjectCount,
@@ -168,58 +179,88 @@ private buildConditions(
         participantCount,
         activeTrainingCount,
         completedTrainingCount,
-        scheduledTrainingCount
+        scheduledTrainingCount,
       ] = await Promise.all([
-        dbPool.query(`
+        dbPool.query(
+          `
           SELECT COUNT(DISTINCT tr.id) as count FROM trainers tr
           LEFT JOIN trainings t ON tr.id = t.trainer_id
           LEFT JOIN locations l ON t.location_id = l.id
           WHERE ${conditions}
-        `, params),
-        dbPool.query(`
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
           SELECT COUNT(DISTINCT s.id) as count FROM subjects s
           LEFT JOIN trainings t ON s.id = t.subject_id
           LEFT JOIN locations l ON t.location_id = l.id
           WHERE ${conditions}
-        `, params),
-        dbPool.query(`
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
           SELECT COUNT(DISTINCT l.id) as count FROM locations l
           LEFT JOIN trainings t ON l.id = t.location_id
           LEFT JOIN subjects s ON t.subject_id = s.id
           WHERE ${conditions}
-        `, params),
-        dbPool.query(`
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
           SELECT COUNT(*) as count FROM trainings t
           LEFT JOIN locations l ON t.location_id = l.id
           LEFT JOIN subjects s ON t.subject_id = s.id
           LEFT JOIN trainers tr ON t.trainer_id = tr.id
           WHERE ${conditions}
-        `, params),
-        dbPool.query(`
-          SELECT COUNT(*) as count FROM participants p
-          LEFT JOIN trainings t ON p.training_id = t.id
-          LEFT JOIN locations l ON t.location_id = l.id
-          LEFT JOIN subjects s ON t.subject_id = s.id
-          WHERE ${conditions}
-        `, params),
-        dbPool.query(`
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
+        
+
+          SELECT COUNT(DISTINCT p.id) as count
+FROM participants p
+LEFT JOIN trainings t
+ON p.trainer_id = t.trainer_id
+AND p.training = t.subject
+AND p.village = t.village
+LEFT JOIN locations l ON t.location_id = l.id
+LEFT JOIN subjects s ON t.subject_id = s.id
+WHERE ${conditions}
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
           SELECT COUNT(*) as count FROM trainings t
           LEFT JOIN locations l ON t.location_id = l.id
           LEFT JOIN subjects s ON t.subject_id = s.id
           WHERE t.status = 'ongoing' AND ${conditions}
-        `, params),
-        dbPool.query(`
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
           SELECT COUNT(*) as count FROM trainings t
           LEFT JOIN locations l ON t.location_id = l.id
           LEFT JOIN subjects s ON t.subject_id = s.id
           WHERE t.status = 'completed' AND ${conditions}
-        `, params),
-        dbPool.query(`
+        `,
+          params,
+        ),
+        dbPool.query(
+          `
           SELECT COUNT(*) as count FROM trainings t
           LEFT JOIN locations l ON t.location_id = l.id
           LEFT JOIN subjects s ON t.subject_id = s.id
           WHERE t.status = 'scheduled' AND ${conditions}
-        `, params)
+        `,
+          params,
+        ),
       ]);
 
       return {
@@ -230,11 +271,19 @@ private buildConditions(
         total_participants: parseInt(participantCount.rows[0].count),
         active_trainings: parseInt(activeTrainingCount.rows[0].count),
         completed_trainings: parseInt(completedTrainingCount.rows[0].count),
-        scheduled_trainings: parseInt(scheduledTrainingCount.rows[0].count)
+        scheduled_trainings: parseInt(scheduledTrainingCount.rows[0].count),
       };
     } catch (error) {
-      console.error('Get dashboard summary error:', error);
-      throw new Error('Failed to fetch dashboard summary');
+      // catch (error) {
+      //   // catch (error) {
+      //   //   console.error('Get dashboard summary error:', error);
+      //   //   throw new Error('Failed to fetch dashboard summary');
+      //   // }
+      //   console.error(error);
+      //   throw new Error('Failed to fetch dashboard summary');
+      // }
+      console.error('Dashboard Error:', error);
+      throw error;
     }
   }
 
@@ -244,17 +293,21 @@ private buildConditions(
       const { conditions, params } = this.buildConditions(queryDto);
 
       // Get training stats by status
-      const statusResult = await dbPool.query(`
+      const statusResult = await dbPool.query(
+        `
         SELECT status, COUNT(*) as count
         FROM trainings t
         LEFT JOIN locations l ON t.location_id = l.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         WHERE ${conditions}
         GROUP BY status
-      `, params);
+      `,
+        params,
+      );
 
       // Get training stats by subject
-      const subjectResult = await dbPool.query(`
+      const subjectResult = await dbPool.query(
+        `
         SELECT s.name as subject_name, COUNT(*) as count
         FROM trainings t
         LEFT JOIN subjects s ON t.subject_id = s.id
@@ -262,10 +315,13 @@ private buildConditions(
         WHERE ${conditions}
         GROUP BY s.name
         ORDER BY count DESC
-      `, params);
+      `,
+        params,
+      );
 
       // Get training stats by location (district)
-      const locationResult = await dbPool.query(`
+      const locationResult = await dbPool.query(
+        `
         SELECT l.district, COUNT(*) as count
         FROM trainings t
         LEFT JOIN locations l ON t.location_id = l.id
@@ -273,31 +329,33 @@ private buildConditions(
         WHERE l.district IS NOT NULL AND ${conditions}
         GROUP BY l.district
         ORDER BY count DESC
-      `, params);
+      `,
+        params,
+      );
 
       // Initialize status counts
       const by_status = {
         scheduled: 0,
         ongoing: 0,
         completed: 0,
-        cancelled: 0
+        cancelled: 0,
       };
 
       // Fill status counts
-      statusResult.rows.forEach(row => {
+      statusResult.rows.forEach((row) => {
         by_status[row.status] = parseInt(row.count);
       });
 
       return {
         by_status,
-        by_subject: subjectResult.rows.map(row => ({
+        by_subject: subjectResult.rows.map((row) => ({
           subject_name: row.subject_name,
-          count: parseInt(row.count)
+          count: parseInt(row.count),
         })),
-        by_location: locationResult.rows.map(row => ({
+        by_location: locationResult.rows.map((row) => ({
           district: row.district,
-          count: parseInt(row.count)
-        }))
+          count: parseInt(row.count),
+        })),
       };
     } catch (error) {
       console.error('Get training stats error:', error);
@@ -306,83 +364,126 @@ private buildConditions(
   }
 
   // Get participant statistics
-  async getParticipantStats(queryDto?: DashboardQueryDto): Promise<ParticipantStats> {
+  async getParticipantStats(
+    queryDto?: DashboardQueryDto,
+  ): Promise<ParticipantStats> {
     try {
       const { conditions, params } = this.buildConditions(queryDto);
 
       // Get participant stats by category
-      const categoryResult = await dbPool.query(`
-        SELECT p.category, COUNT(*) as count
-        FROM participants p
-        LEFT JOIN trainings t ON p.training_id = t.id
-        LEFT JOIN locations l ON t.location_id = l.id
-        LEFT JOIN subjects s ON t.subject_id = s.id
-        WHERE p.category IS NOT NULL AND ${conditions}
-        GROUP BY p.category
-        ORDER BY count DESC
-      `, params);
+      // SELECT p.category, COUNT(*) as count
+      // FROM participants p
+      // LEFT JOIN trainings t ON p.training_id = t.id
+      // LEFT JOIN locations l ON t.location_id = l.id
+      // LEFT JOIN subjects s ON t.subject_id = s.id
+      // WHERE p.category IS NOT NULL AND ${conditions}
+      //       const categoryResult = await dbPool.query(
+      //         `
+
+      //         SELECT COUNT(DISTINCT p.id) as count
+      // FROM participants p
+      // LEFT JOIN trainings t
+      // ON p.trainer_id = t.trainer_id
+      // AND p.training = t.subject
+      // AND p.village = t.village
+      // LEFT JOIN locations l ON t.location_id = l.id
+      // LEFT JOIN subjects s ON t.subject_id = s.id
+      // WHERE ${conditions}
+      //         GROUP BY p.category
+      //         ORDER BY count DESC
+      //       `,
+      //         params,
+      //       );
+      const categoryResult = {
+        rows: [],
+      };
 
       // Get participant stats by caste
-      const casteResult = await dbPool.query(`
+      //LEFT JOIN trainings t ON p.training_id = t.id
+      const casteResult = await dbPool.query(
+        `
         SELECT p.caste, COUNT(*) as count
         FROM participants p
-        LEFT JOIN trainings t ON p.training_id = t.id
+        
+        LEFT JOIN trainings t
+ON p.trainer_id = t.trainer_id
+AND p.training = t.subject
+AND p.village = t.village
         LEFT JOIN locations l ON t.location_id = l.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         WHERE p.caste IS NOT NULL AND ${conditions}
         GROUP BY p.caste
         ORDER BY count DESC
-      `, params);
+      `,
+        params,
+      );
 
       // Get participant stats by education
-      const educationResult = await dbPool.query(`
+      // LEFT JOIN trainings t ON p.training_id = t.id
+      const educationResult = await dbPool.query(
+        `
         SELECT p.education, COUNT(*) as count
         FROM participants p
-        LEFT JOIN trainings t ON p.training_id = t.id
+       
+        LEFT JOIN trainings t
+ON p.trainer_id = t.trainer_id
+AND p.training = t.subject
+AND p.village = t.village
         LEFT JOIN locations l ON t.location_id = l.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         WHERE p.education IS NOT NULL AND ${conditions}
         GROUP BY p.education
         ORDER BY count DESC
-      `, params);
+      `,
+        params,
+      );
 
       // Get attendance statistics
-      const attendanceResult = await dbPool.query(`
+      //LEFT JOIN trainings t ON p.training_id = t.id
+      const attendanceResult = await dbPool.query(
+        `
         SELECT p.attendance_status, COUNT(*) as count
         FROM participants p
-        LEFT JOIN trainings t ON p.training_id = t.id
+        
+        LEFT JOIN trainings t
+ON p.trainer_id = t.trainer_id
+AND p.training = t.subject
+AND p.village = t.village
         LEFT JOIN locations l ON t.location_id = l.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         WHERE ${conditions}
         GROUP BY p.attendance_status
-      `, params);
+      `,
+        params,
+      );
 
       // Initialize attendance stats
       const attendance_stats = {
         present: 0,
         absent: 0,
-        late: 0
+        late: 0,
       };
 
       // Fill attendance stats
-      attendanceResult.rows.forEach(row => {
+      attendanceResult.rows.forEach((row) => {
         attendance_stats[row.attendance_status] = parseInt(row.count);
       });
 
       return {
-        by_category: categoryResult.rows.map(row => ({
-          category: row.category,
-          count: parseInt(row.count)
-        })),
-        by_caste: casteResult.rows.map(row => ({
+        // by_category: categoryResult.rows.map((row) => ({
+        //   category: row.category,
+        //   count: parseInt(row.count),
+        // })),
+        by_category: [],
+        by_caste: casteResult.rows.map((row) => ({
           caste: row.caste,
-          count: parseInt(row.count)
+          count: parseInt(row.count),
         })),
-        by_education: educationResult.rows.map(row => ({
+        by_education: educationResult.rows.map((row) => ({
           education: row.education,
-          count: parseInt(row.count)
+          count: parseInt(row.count),
         })),
-        attendance_stats
+        attendance_stats,
       };
     } catch (error) {
       console.error('Get participant stats error:', error);
@@ -395,13 +496,13 @@ private buildConditions(
     const [summary, trainingStats, participantStats] = await Promise.all([
       this.getDashboardSummary(queryDto),
       this.getTrainingStats(queryDto),
-      this.getParticipantStats(queryDto)
+      this.getParticipantStats(queryDto),
     ]);
 
     return {
       summary,
       training_stats: trainingStats,
-      participant_stats: participantStats
+      participant_stats: participantStats,
     };
   }
 }

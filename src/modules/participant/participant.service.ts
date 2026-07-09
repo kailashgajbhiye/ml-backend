@@ -1,29 +1,43 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { CreateParticipantDto, UpdateParticipantDto, ParticipantQueryDto, AttendanceStatus } from './dto/participant.dto';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CreateParticipantDto,
+  UpdateParticipantDto,
+  ParticipantQueryDto,
+  AttendanceStatus,
+} from './dto/participant.dto';
 import { dbPool } from '../../database/db.pool';
-import { Participant, ParticipantWithTrainingDetails } from './interfaces/participant.interface';
+import {
+  Participant,
+  ParticipantWithTrainingDetails,
+} from './interfaces/participant.interface';
 
 @Injectable()
 export class ParticipantService {
   // Create new participant
-  async createParticipant(createDto: CreateParticipantDto): Promise<Participant> {
-    const { 
-      training_id, 
-      name, 
-      phone, 
-      age, 
-      caste, 
-      education, 
-      category, 
-      profile_image_url, 
-      attendance_status = AttendanceStatus.PRESENT 
+  async createParticipant(
+    createDto: CreateParticipantDto,
+  ): Promise<Participant> {
+    const {
+      training_id,
+      name,
+      phone,
+      age,
+      caste,
+      education,
+      category,
+      profile_image_url,
+      attendance_status = AttendanceStatus.PRESENT,
     } = createDto;
 
     try {
       // Validate training exists
       const trainingCheck = await dbPool.query(
         'SELECT id FROM trainings WHERE id = $1',
-        [training_id]
+        [training_id],
       );
       if (trainingCheck.rows.length === 0) {
         throw new BadRequestException('Training not found');
@@ -33,10 +47,12 @@ export class ParticipantService {
       if (phone) {
         const existingPhone = await dbPool.query(
           'SELECT id FROM participants WHERE training_id = $1 AND phone = $2',
-          [training_id, phone]
+          [training_id, phone],
         );
         if (existingPhone.rows.length > 0) {
-          throw new BadRequestException('Phone number already registered for this training');
+          throw new BadRequestException(
+            'Phone number already registered for this training',
+          );
         }
       }
 
@@ -45,13 +61,23 @@ export class ParticipantService {
         `INSERT INTO participants (training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status) 
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
          RETURNING *`,
-        [training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status]
+        [
+          training_id,
+          name,
+          phone,
+          age,
+          caste,
+          education,
+          category,
+          profile_image_url,
+          attendance_status,
+        ],
       );
 
       // Update actual participants count in training
       await dbPool.query(
         'UPDATE trainings SET actual_participants = actual_participants + 1 WHERE id = $1',
-        [training_id]
+        [training_id],
       );
 
       return result.rows[0];
@@ -110,6 +136,8 @@ SELECT DISTINCT ON (p.id)
     l.block,
     l.district,
     l.state,
+    l.district_cd,
+    l.block_cd,
     l.latitude,
     l.longitude,
     t.start_date
@@ -125,11 +153,8 @@ AND p.village = t.village
         WHERE 1=1
       `;
 
-  try {
-    let query = `
-      SELECT * FROM participants p
-      WHERE 1=1
-    `;
+      const params: any[] = [];
+      let paramCount = 0;
 
       // Add filters
       //AND p.training_id = $
@@ -198,6 +223,8 @@ AND p.village = t.village
             block: row.block,
             district: row.district,
             state: row.state,
+            district_cd: row.district_cd,
+            block_cd: row.block_cd,
             latitude: row.latitude,
             longitude: row.longitude,
           },
@@ -208,56 +235,14 @@ AND p.village = t.village
       console.error('Get all participants error:', error);
       throw new BadRequestException('Failed to fetch participants');
     }
-
-    if (category) {
-      paramCount++;
-      query += ` AND p.category ILIKE $${paramCount}`;
-      params.push(`%${category}%`);
-    }
-
-    if (caste) {
-      paramCount++;
-      query += ` AND p.caste ILIKE $${paramCount}`;
-      params.push(`%${caste}%`);
-    }
-
-    if (education) {
-      paramCount++;
-      query += ` AND p.education ILIKE $${paramCount}`;
-      params.push(`%${education}%`);
-    }
-
-    if (attendance_status) {
-      paramCount++;
-      query += ` AND p.attendance_status = $${paramCount}`;
-      params.push(attendance_status);
-    }
-
-    // 📄 Pagination
-    query += ` LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-
-    params.push(
-      parseInt(limit.toString()),
-      (parseInt(page.toString()) - 1) * parseInt(limit.toString())
-    );
-
-    const result = await dbPool.query(query, params);
-
-    // ✅ Clean response (same as DB)
-    return result.rows;
-
-  } catch (error) {
-    console.error('Get all participants error:', error);
-    throw new BadRequestException('Failed to fetch participants');
   }
-}
 
   // Get participant by ID
   async getParticipantById(id: number): Promise<Participant> {
     try {
       const result = await dbPool.query(
         'SELECT * FROM participants WHERE id = $1',
-        [id]
+        [id],
       );
 
       if (result.rows.length === 0) {
@@ -275,9 +260,13 @@ AND p.village = t.village
   }
 
   // Get participant with training details (already includes JOINs)
-  async getParticipantWithTrainingDetails(id: number): Promise<ParticipantWithTrainingDetails> {
+  // LEFT JOIN trainings t ON p.training_id = t.id
+  async getParticipantWithTrainingDetails(
+    id: number,
+  ): Promise<ParticipantWithTrainingDetails> {
     try {
-      const result = await dbPool.query(`
+      const result = await dbPool.query(
+        `
         SELECT 
           p.*,
           tr.name as trainer_name,
@@ -290,12 +279,17 @@ AND p.village = t.village
           l.longitude,
           t.start_date
         FROM participants p
-        LEFT JOIN trainings t ON p.training_id = t.id
+       LEFT JOIN trainings t
+ON p.trainer_id = t.trainer_id
+AND p.training = t.subject
+AND p.village = t.village
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         LEFT JOIN locations l ON t.location_id = l.id
         WHERE p.id = $1
-      `, [id]);
+      `,
+        [id],
+      );
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Participant not found');
@@ -305,6 +299,7 @@ AND p.village = t.village
       return {
         id: row.id,
         training_id: row.training_id,
+        training: row.training,
         name: row.name,
         phone: row.phone,
         age: row.age,
@@ -323,31 +318,36 @@ AND p.village = t.village
             district: row.district,
             state: row.state,
             latitude: row.latitude,
-            longitude: row.longitude
+            longitude: row.longitude,
           },
-          start_date: row.start_date
-        }
+          start_date: row.start_date,
+        },
       };
     } catch (error) {
       console.error('Get participant with training details error:', error);
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new BadRequestException('Failed to fetch participant with training details');
+      throw new BadRequestException(
+        'Failed to fetch participant with training details',
+      );
     }
   }
 
   // Update participant
-  async updateParticipant(id: number, updateDto: UpdateParticipantDto): Promise<Participant> {
-    const { 
-      name, 
-      phone, 
-      age, 
-      caste, 
-      education, 
-      category, 
-      profile_image_url, 
-      attendance_status 
+  async updateParticipant(
+    id: number,
+    updateDto: UpdateParticipantDto,
+  ): Promise<Participant> {
+    const {
+      name,
+      phone,
+      age,
+      caste,
+      education,
+      category,
+      profile_image_url,
+      attendance_status,
     } = updateDto;
 
     try {
@@ -365,10 +365,12 @@ AND p.village = t.village
         // Check if phone already exists for this training (excluding current participant)
         const existingPhone = await dbPool.query(
           'SELECT id FROM participants WHERE training_id = (SELECT training_id FROM participants WHERE id = $2) AND phone = $1 AND id != $2',
-          [phone, id]
+          [phone, id],
         );
         if (existingPhone.rows.length > 0) {
-          throw new BadRequestException('Phone number already registered for this training');
+          throw new BadRequestException(
+            'Phone number already registered for this training',
+          );
         }
         paramCount++;
         updates.push(`phone = $${paramCount}`);
@@ -423,7 +425,10 @@ AND p.village = t.village
       return result.rows[0];
     } catch (error) {
       console.error('Update participant error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new BadRequestException('Failed to update participant');
@@ -435,7 +440,7 @@ AND p.village = t.village
     try {
       const participantResult = await dbPool.query(
         'SELECT training_id FROM participants WHERE id = $1',
-        [id]
+        [id],
       );
 
       if (participantResult.rows.length === 0) {
@@ -447,7 +452,7 @@ AND p.village = t.village
       // Delete participant
       const result = await dbPool.query(
         'DELETE FROM participants WHERE id = $1 RETURNING id',
-        [id]
+        [id],
       );
 
       if (result.rows.length === 0) {
@@ -457,11 +462,14 @@ AND p.village = t.village
       // Update actual participants count in training
       await dbPool.query(
         'UPDATE trainings SET actual_participants = actual_participants - 1 WHERE id = $1',
-        [training_id]
+        [training_id],
       );
     } catch (error) {
       console.error('Delete participant error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new BadRequestException('Failed to delete participant');

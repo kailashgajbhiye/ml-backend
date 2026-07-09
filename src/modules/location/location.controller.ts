@@ -111,7 +111,11 @@ export class LocationController {
           address_line: "Main Road, Chingali Village",
           district_cd: 1,
           block_cd: 1,
-          created_at: '2025-01-01T00:00:00.000Z'
+          created_at: '2025-01-01T00:00:00.000Z',
+          country_name: "India",
+          country_code: "IND",
+          state_name: "Chhattisgarh",
+          state_code: "22"
         }
       ]
     }
