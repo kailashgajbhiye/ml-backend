@@ -89,7 +89,7 @@ export class TrainingService {
     }
   }
 
-  // ================= GET ALL TRAININGS =================
+  
   async getAllTrainings(
     queryDto: TrainingQueryDto = {},
   ): Promise<TrainingWithNames[]> {
