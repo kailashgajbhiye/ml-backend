@@ -1,15 +1,19 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   CreateTrainingDto,
   UpdateTrainingDto,
   TrainingQueryDto,
-  TrainingStatus
+  TrainingStatus,
 } from './dto/training.dto';
 import { dbPool } from '../../database/db.pool';
 import {
   Training,
   TrainingWithDetails,
-  TrainingWithNames
+  TrainingWithNames,
 } from './interfaces/training.interface';
 
 @Injectable()
@@ -23,7 +27,7 @@ export class TrainingService {
       start_date,
       end_date,
       max_participants = 50,
-      status = TrainingStatus.SCHEDULED
+      status = TrainingStatus.SCHEDULED,
     } = createDto;
 
     try {
@@ -44,19 +48,22 @@ export class TrainingService {
         }
       } catch {
         throw new BadRequestException(
-          'Invalid date format. Use ISO format like "2025-06-27T09:00:00Z"'
+          'Invalid date format. Use ISO format like "2025-06-27T09:00:00Z"',
         );
       }
 
       const [trainerCheck, subjectCheck, locationCheck] = await Promise.all([
         dbPool.query('SELECT id FROM trainers WHERE id = $1', [trainer_id]),
         dbPool.query('SELECT id FROM subjects WHERE id = $1', [subject_id]),
-        dbPool.query('SELECT id FROM locations WHERE id = $1', [location_id])
+        dbPool.query('SELECT id FROM locations WHERE id = $1', [location_id]),
       ]);
 
-      if (!trainerCheck.rows.length) throw new BadRequestException('Trainer not found');
-      if (!subjectCheck.rows.length) throw new BadRequestException('Subject not found');
-      if (!locationCheck.rows.length) throw new BadRequestException('Location not found');
+      if (!trainerCheck.rows.length)
+        throw new BadRequestException('Trainer not found');
+      if (!subjectCheck.rows.length)
+        throw new BadRequestException('Subject not found');
+      if (!locationCheck.rows.length)
+        throw new BadRequestException('Location not found');
 
       const result = await dbPool.query(
         `INSERT INTO trainings
@@ -70,8 +77,8 @@ export class TrainingService {
           startDateObj,
           endDateObj,
           max_participants,
-          status
-        ]
+          status,
+        ],
       );
 
       return result.rows[0];
@@ -83,7 +90,9 @@ export class TrainingService {
   }
 
   // ================= GET ALL TRAININGS =================
-  async getAllTrainings(queryDto: TrainingQueryDto = {}): Promise<TrainingWithNames[]> {
+  async getAllTrainings(
+    queryDto: TrainingQueryDto = {},
+  ): Promise<TrainingWithNames[]> {
     const {
       trainer_id,
       subject_id,
@@ -92,8 +101,15 @@ export class TrainingService {
       start_date_from,
       start_date_to,
       page = 1,
-      limit = 10
+      limit = 10,
     } = queryDto;
+
+    // COALESCE(p.participant_count, 0) AS total_participants]
+    //  LEFT JOIN (
+    //       SELECT training_id, COUNT(*) AS participant_count
+    //       FROM participants
+    //       GROUP BY training_id
+    //     ) p ON t.id = p.training_id
 
     try {
       let query = `
@@ -109,16 +125,11 @@ export class TrainingService {
           l.latitude,
           l.longitude,
           l.address_line,
-          COALESCE(p.participant_count, 0) AS total_participants
+          COALESCE(t.actual_participants, 0) AS total_participants
         FROM trainings t
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         LEFT JOIN locations l ON t.location_id = l.id
-        LEFT JOIN (
-          SELECT training_id, COUNT(*) AS participant_count
-          FROM participants
-          GROUP BY training_id
-        ) p ON t.id = p.training_id
         WHERE 1=1
       `;
 
@@ -155,7 +166,7 @@ export class TrainingService {
 
       const result = await dbPool.query(query, params);
 
-      return result.rows.map(row => ({
+      return result.rows.map((row) => ({
         id: row.id,
         trainer_id: row.trainer_id,
         subject_id: row.subject_id,
@@ -178,9 +189,9 @@ export class TrainingService {
           state: row.state,
           latitude: row.latitude,
           longitude: row.longitude,
-          address_line: row.address_line
+          address_line: row.address_line,
         },
-        total_participants: row.total_participants
+        total_participants: row.total_participants,
       }));
     } catch (error) {
       console.error('Get all trainings error:', error);
@@ -189,6 +200,13 @@ export class TrainingService {
   }
 
   // ================= GET TRAINING BY ID =================
+  //COALESCE(p.participant_count, 0) AS total_participants
+  // LEFT JOIN (
+  //         SELECT training_id, COUNT(*) AS participant_count
+  //         FROM participants
+  //         GROUP BY training_id
+  //       ) p ON t.id = p.training_id
+
   async getTrainingById(id: number): Promise<TrainingWithNames> {
     try {
       const result = await dbPool.query(
@@ -205,19 +223,14 @@ export class TrainingService {
           l.latitude,
           l.longitude,
           l.address_line,
-          COALESCE(p.participant_count, 0) AS total_participants
+          COALESCE(t.actual_participants, 0) AS total_participants
         FROM trainings t
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         LEFT JOIN locations l ON t.location_id = l.id
-        LEFT JOIN (
-          SELECT training_id, COUNT(*) AS participant_count
-          FROM participants
-          GROUP BY training_id
-        ) p ON t.id = p.training_id
         WHERE t.id = $1
       `,
-        [id]
+        [id],
       );
 
       if (!result.rows.length) {
@@ -249,9 +262,9 @@ export class TrainingService {
           state: row.state,
           latitude: row.latitude,
           longitude: row.longitude,
-          address_line: row.address_line
+          address_line: row.address_line,
         },
-        total_participants: row.total_participants
+        total_participants: row.total_participants,
       };
     } catch (error) {
       console.error('Get training by ID error:', error);
@@ -266,7 +279,10 @@ export class TrainingService {
   }
 
   // ================= UPDATE TRAINING =================
-  async updateTraining(id: number, updateDto: UpdateTrainingDto): Promise<Training> {
+  async updateTraining(
+    id: number,
+    updateDto: UpdateTrainingDto,
+  ): Promise<Training> {
     try {
       const updates: string[] = [];
       const params: any[] = [];
@@ -286,10 +302,11 @@ export class TrainingService {
       params.push(id);
       const result = await dbPool.query(
         `UPDATE trainings SET ${updates.join(', ')} WHERE id = $${++paramCount} RETURNING *`,
-        params
+        params,
       );
 
-      if (!result.rows.length) throw new NotFoundException('Training not found');
+      if (!result.rows.length)
+        throw new NotFoundException('Training not found');
       return result.rows[0];
     } catch (error) {
       console.error('Update training error:', error);
@@ -302,21 +319,22 @@ export class TrainingService {
     try {
       const participantCheck = await dbPool.query(
         'SELECT id FROM participants WHERE training_id = $1 LIMIT 1',
-        [id]
+        [id],
       );
 
       if (participantCheck.rows.length) {
         throw new BadRequestException(
-          'Cannot delete training: it has registered participants'
+          'Cannot delete training: it has registered participants',
         );
       }
 
       const result = await dbPool.query(
         'DELETE FROM trainings WHERE id = $1 RETURNING id',
-        [id]
+        [id],
       );
 
-      if (!result.rows.length) throw new NotFoundException('Training not found');
+      if (!result.rows.length)
+        throw new NotFoundException('Training not found');
     } catch (error) {
       console.error('Delete training error:', error);
       throw error;
