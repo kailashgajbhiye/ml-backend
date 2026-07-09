@@ -93,6 +93,24 @@ export class ParticipantService {
   // Get all participants with optional filters (with JOIN for training details)
   // LEFT JOIN trainings t ON p.training_id = t.id
   //LEFT JOIN trainings t ON p.training = t.subject
+
+  //   SELECT
+  //           p.*,
+  //           tr.name as trainer_name,
+  //           s.name as subject_name,
+  //           l.village,
+  //           l.block,
+  //           l.district,
+  //           l.state,
+  //           l.latitude,
+  //           l.longitude,
+  //           t.start_date
+  //         FROM participants p
+  //         LEFT JOIN trainings t
+  // ON p.trainer_id = t.trainer_id
+  // AND p.training = t.subject
+  // AND p.village = t.village
+
   async getAllParticipants(
     queryDto: ParticipantQueryDto = {},
   ): Promise<ParticipantWithTrainingDetails[]> {
@@ -109,19 +127,22 @@ export class ParticipantService {
 
     try {
       let query = `
-        SELECT 
-          p.*,
-          tr.name as trainer_name,
-          s.name as subject_name,
-          l.village,
-          l.block,
-          l.district,
-          l.state,
-          l.latitude,
-          l.longitude,
-          t.start_date
-        FROM participants p
-        LEFT JOIN trainings t
+        
+SELECT DISTINCT ON (p.id)
+    p.*,
+    tr.name as trainer_name,
+    s.name as subject_name,
+    l.village,
+    l.block,
+    l.district,
+    l.state,
+    l.district_cd,
+    l.block_cd,
+    l.latitude,
+    l.longitude,
+    t.start_date
+FROM participants p
+LEFT JOIN trainings t
 ON p.trainer_id = t.trainer_id
 AND p.training = t.subject
 AND p.village = t.village
@@ -137,11 +158,11 @@ AND p.village = t.village
 
       // Add filters
       //AND p.training_id = $
-      if (training_id) {
-        paramCount++;
-        query += ` AND p.training = $${paramCount}`;
-        params.push(training_id);
-      }
+      // if (training_id) {
+      //   paramCount++;
+      //   query += ` AND p.training = $${paramCount}`;
+      //   params.push(training_id);
+      // }
       if (name) {
         paramCount++;
         query += ` AND p.name ILIKE $${paramCount}`;
@@ -167,8 +188,9 @@ AND p.village = t.village
         query += ` AND p.attendance_status = $${paramCount}`;
         params.push(attendance_status);
       }
+      // ORDER BY p.created_at DESC
 
-      query += ` ORDER BY p.created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+      query += `ORDER BY p.id, t.id  LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
       params.push(
         parseInt(limit.toString()),
         (parseInt(page.toString()) - 1) * parseInt(limit.toString()),
@@ -201,6 +223,8 @@ AND p.village = t.village
             block: row.block,
             district: row.district,
             state: row.state,
+            district_cd: row.district_cd,
+            block_cd: row.block_cd,
             latitude: row.latitude,
             longitude: row.longitude,
           },
