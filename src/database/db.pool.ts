@@ -4,8 +4,8 @@ import { Pool } from 'pg';
 export const dbPool = new Pool({
   user: process.env.DB_USER || 'postgres',
   host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'ML1',  
-  password: process.env.DB_PASSWORD || 'Vsk_db_iitbhilai@2025',      
+  database: process.env.DB_NAME || 'MLNew',
+  password: process.env.DB_PASSWORD || '12345',
   port: parseInt(process.env.DB_PORT ?? '5432'),
   max: 20,
   idleTimeoutMillis: 30000,
@@ -14,7 +14,7 @@ export const dbPool = new Pool({
 
 
 // Test connection
-dbPool.on('connect', () => {  
+dbPool.on('connect', () => {
   console.log('Database connected successfully');
 });
 

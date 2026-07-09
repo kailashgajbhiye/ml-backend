@@ -65,19 +65,65 @@ export class ParticipantService {
   }
 
   // Get all participants with optional filters (with JOIN for training details)
- async getAllParticipants(
-  queryDto: ParticipantQueryDto = {}
-): Promise<any[]> {
+  // LEFT JOIN trainings t ON p.training_id = t.id
+  //LEFT JOIN trainings t ON p.training = t.subject
 
-  const {
-    name,
-    category,
-    caste,
-    education,
-    attendance_status,
-    page = 1,
-    limit = 10
-  } = queryDto;
+  //   SELECT
+  //           p.*,
+  //           tr.name as trainer_name,
+  //           s.name as subject_name,
+  //           l.village,
+  //           l.block,
+  //           l.district,
+  //           l.state,
+  //           l.latitude,
+  //           l.longitude,
+  //           t.start_date
+  //         FROM participants p
+  //         LEFT JOIN trainings t
+  // ON p.trainer_id = t.trainer_id
+  // AND p.training = t.subject
+  // AND p.village = t.village
+
+  async getAllParticipants(
+    queryDto: ParticipantQueryDto = {},
+  ): Promise<ParticipantWithTrainingDetails[]> {
+    const {
+      training_id,
+      name,
+      category,
+      caste,
+      education,
+      attendance_status,
+      page = 1,
+      limit = 10,
+    } = queryDto;
+
+    try {
+      let query = `
+        
+SELECT DISTINCT ON (p.id)
+    p.*,
+    tr.name as trainer_name,
+    s.name as subject_name,
+    l.village,
+    l.block,
+    l.district,
+    l.state,
+    l.latitude,
+    l.longitude,
+    t.start_date
+FROM participants p
+LEFT JOIN trainings t
+ON p.trainer_id = t.trainer_id
+AND p.training = t.subject
+AND p.village = t.village
+        
+        LEFT JOIN trainers tr ON t.trainer_id = tr.id
+        LEFT JOIN subjects s ON t.subject_id = s.id
+        LEFT JOIN locations l ON t.location_id = l.id
+        WHERE 1=1
+      `;
 
   try {
     let query = `
@@ -85,14 +131,82 @@ export class ParticipantService {
       WHERE 1=1
     `;
 
-    const params: any[] = [];
-    let paramCount = 0;
+      // Add filters
+      //AND p.training_id = $
+      // if (training_id) {
+      //   paramCount++;
+      //   query += ` AND p.training = $${paramCount}`;
+      //   params.push(training_id);
+      // }
+      if (name) {
+        paramCount++;
+        query += ` AND p.name ILIKE $${paramCount}`;
+        params.push(`%${name}%`);
+      }
+      if (category) {
+        paramCount++;
+        query += ` AND p.category ILIKE $${paramCount}`;
+        params.push(`%${category}%`);
+      }
+      if (caste) {
+        paramCount++;
+        query += ` AND p.caste ILIKE $${paramCount}`;
+        params.push(`%${caste}%`);
+      }
+      if (education) {
+        paramCount++;
+        query += ` AND p.education ILIKE $${paramCount}`;
+        params.push(`%${education}%`);
+      }
+      if (attendance_status) {
+        paramCount++;
+        query += ` AND p.attendance_status = $${paramCount}`;
+        params.push(attendance_status);
+      }
+      // ORDER BY p.created_at DESC
 
-    // 🔍 Filters
-    if (name) {
-      paramCount++;
-      query += ` AND p.name ILIKE $${paramCount}`;
-      params.push(`%${name}%`);
+      query += `ORDER BY p.id, t.id  LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+      params.push(
+        parseInt(limit.toString()),
+        (parseInt(page.toString()) - 1) * parseInt(limit.toString()),
+      );
+
+      const result = await dbPool.query(query, params);
+
+      // Convert results to Participant objects with joined data
+      return result.rows.map((row) => ({
+        id: row.id,
+        training: row.training,
+        training_id: row.training_id,
+        // id: row.id,
+        // trainer_id: row.trainer_id,
+        // training: row.training,
+        name: row.name,
+        phone: row.phone,
+        age: row.age,
+        caste: row.caste,
+        education: row.education,
+        category: row.category,
+        profile_image_url: row.profile_image_url,
+        attendance_status: row.attendance_status,
+        created_at: row.created_at,
+        training_details: {
+          trainer_name: row.trainer_name,
+          subject_name: row.subject_name,
+          location_details: {
+            village: row.village,
+            block: row.block,
+            district: row.district,
+            state: row.state,
+            latitude: row.latitude,
+            longitude: row.longitude,
+          },
+          start_date: row.start_date,
+        },
+      }));
+    } catch (error) {
+      console.error('Get all participants error:', error);
+      throw new BadRequestException('Failed to fetch participants');
     }
 
     if (category) {
