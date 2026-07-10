@@ -218,6 +218,7 @@ export class DashboardService {
         `,
           params,
         ),
+        // ON p.trainer_id = t.trainer_id
         dbPool.query(
           `
         
@@ -225,7 +226,8 @@ export class DashboardService {
           SELECT COUNT(DISTINCT p.id) as count
 FROM participants p
 LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
+
+ON p.training_id = t.id
 AND p.training = t.subject
 AND p.village = t.village
 LEFT JOIN locations l ON t.location_id = l.id
@@ -400,13 +402,15 @@ WHERE ${conditions}
 
       // Get participant stats by caste
       //LEFT JOIN trainings t ON p.training_id = t.id
+      // ON p.trainer_id = t.trainer_id
       const casteResult = await dbPool.query(
         `
         SELECT p.caste, COUNT(*) as count
         FROM participants p
         
         LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
+
+ON p.training_id = t.id
 AND p.training = t.subject
 AND p.village = t.village
         LEFT JOIN locations l ON t.location_id = l.id
@@ -420,13 +424,17 @@ AND p.village = t.village
 
       // Get participant stats by education
       // LEFT JOIN trainings t ON p.training_id = t.id
+      //               LEFT JOIN trainings t
+      // ON p.trainer_id = t.trainer_id
       const educationResult = await dbPool.query(
         `
         SELECT p.education, COUNT(*) as count
         FROM participants p
        
-        LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
+
+LEFT JOIN trainings t
+ON p.training_id = t.id
+
 AND p.training = t.subject
 AND p.village = t.village
         LEFT JOIN locations l ON t.location_id = l.id
@@ -440,13 +448,15 @@ AND p.village = t.village
 
       // Get attendance statistics
       //LEFT JOIN trainings t ON p.training_id = t.id
+      //ON p.trainer_id = t.trainer_id
       const attendanceResult = await dbPool.query(
         `
         SELECT p.attendance_status, COUNT(*) as count
         FROM participants p
         
         LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
+        ON p.training_id = t.id
+
 AND p.training = t.subject
 AND p.village = t.village
         LEFT JOIN locations l ON t.location_id = l.id

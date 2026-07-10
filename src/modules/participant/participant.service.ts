@@ -56,13 +56,65 @@ export class ParticipantService {
         }
       }
 
+      const trainingResult = await dbPool.query(
+        `
+  SELECT
+    t.trainer_id,
+    s.name AS training,
+    l.village
+  FROM trainings t
+  LEFT JOIN subjects s ON t.subject_id = s.id
+  LEFT JOIN locations l ON t.location_id = l.id
+  WHERE t.id = $1
+  `,
+        [training_id],
+      );
+
+      if (!trainingResult.rows.length) {
+        throw new BadRequestException('Training not found');
+      }
+
+      const trainingInfo = trainingResult.rows[0];
+
       // Insert new participant
       const result = await dbPool.query(
-        `INSERT INTO participants (training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
-         RETURNING *`,
+        // `INSERT INTO participants (training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status)
+        //  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        //  RETURNING *`,
+        ` INSERT INTO participants (
+training_id,
+trainer_id,
+training,
+village,
+name,
+phone,
+age,
+caste,
+education,
+category,
+profile_image_url,
+attendance_status
+)
+VALUES (
+$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12
+)
+RETURNING *`,
+        // [
+        //   training_id,
+        //   name,
+        //   phone,
+        //   age,
+        //   caste,
+        //   education,
+        //   category,
+        //   profile_image_url,
+        //   attendance_status,
+        // ],
         [
           training_id,
+          trainingInfo.trainer_id,
+          trainingInfo.training,
+          trainingInfo.village,
           name,
           phone,
           age,
@@ -143,9 +195,7 @@ SELECT DISTINCT ON (p.id)
     t.start_date
 FROM participants p
 LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
-AND p.training = t.subject
-AND p.village = t.village
+ON p.training_id = t.id
         
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
@@ -158,11 +208,11 @@ AND p.village = t.village
 
       // Add filters
       //AND p.training_id = $
-      // if (training_id) {
-      //   paramCount++;
-      //   query += ` AND p.training = $${paramCount}`;
-      //   params.push(training_id);
-      // }
+      if (training_id) {
+        paramCount++;
+        query += ` AND p.training_id = $${paramCount}`;
+        params.push(training_id);
+      }
       if (name) {
         paramCount++;
         query += ` AND p.name ILIKE $${paramCount}`;
@@ -279,10 +329,8 @@ AND p.village = t.village
           l.longitude,
           t.start_date
         FROM participants p
-       LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
-AND p.training = t.subject
-AND p.village = t.village
+        LEFT JOIN trainings t
+        ON p.training_id = t.id
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         LEFT JOIN locations l ON t.location_id = l.id
