@@ -1,329 +1,347 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { CreateTrainerDto, UpdateTrainerDto, TrainerQueryDto } from './dto/trainer.dto';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CreateTrainingDto,
+  UpdateTrainingDto,
+  TrainingQueryDto,
+  TrainingStatus,
+} from './dto/training.dto';
 import { dbPool } from '../../database/db.pool';
-import { Trainer } from './interfaces/trainer.interface';
-import * as fs from 'fs';
-import * as path from 'path';
-import * as crypto from 'crypto';
+import {
+  Training,
+  TrainingWithDetails,
+  TrainingWithNames,
+} from './interfaces/training.interface';
 
 @Injectable()
-export class TrainerService {
-
-  // =====================================================
-  // CREATE TRAINER WITH IMAGE (NEW – DOES NOT BREAK OLD)
-  // =====================================================
-  async createTrainerWithImage(
-    createDto: CreateTrainerDto,
-    file?: Express.Multer.File,
-  ): Promise<Trainer> {
-    const { name, phone, email, bio } = createDto;
+export class TrainingService {
+  // ================= CREATE TRAINING =================
+  async createTraining(createDto: CreateTrainingDto): Promise<Training> {
+    const {
+      trainer_id,
+      subject_id,
+      location_id,
+      start_date,
+      end_date,
+      max_participants = 50,
+      status = TrainingStatus.SCHEDULED,
+    } = createDto;
 
     try {
-      // Duplicate checks (same as old createTrainer)
-      if (phone) {
-        const existingPhone = await dbPool.query(
-          'SELECT id FROM trainers WHERE phone = $1',
-          [phone]
-        );
-        if (existingPhone.rows.length > 0) {
-          throw new BadRequestException('Phone number already exists');
-        }
-      }
+      let startDateObj: Date;
+      let endDateObj: Date | null = null;
 
-      if (email) {
-        const existingEmail = await dbPool.query(
-          'SELECT id FROM trainers WHERE email = $1',
-          [email]
-        );
-        if (existingEmail.rows.length > 0) {
-          throw new BadRequestException('Email already exists');
-        }
-      }
-
-      // Handle image (optional)
-      let profileImageUrl: string | null = null;
-
-      if (file) {
-        this.validateFile(file);
-
-        const uniqueFilename = this.generateUniqueFilename(
-          file.originalname,
-          'trainer'
-        );
-
-        const uploadPath = './uploads';
-        if (!fs.existsSync(uploadPath)) {
-          fs.mkdirSync(uploadPath, { recursive: true });
+      try {
+        startDateObj = new Date(start_date);
+        if (isNaN(startDateObj.getTime())) {
+          throw new BadRequestException('Invalid start_date format');
         }
 
-        fs.writeFileSync(
-          path.join(uploadPath, uniqueFilename),
-          file.buffer
+        if (end_date) {
+          endDateObj = new Date(end_date);
+          if (isNaN(endDateObj.getTime())) {
+            throw new BadRequestException('Invalid end_date format');
+          }
+        }
+      } catch {
+        throw new BadRequestException(
+          'Invalid date format. Use ISO format like "2025-06-27T09:00:00Z"',
         );
-
-        profileImageUrl = `${
-          process.env.API_BASE_URL || 'http://localhost:3000'
-        }/uploads/${uniqueFilename}`;
       }
 
-      // Insert trainer
+      const [trainerCheck, subjectCheck, locationCheck] = await Promise.all([
+        dbPool.query('SELECT id FROM trainers WHERE id = $1', [trainer_id]),
+        dbPool.query('SELECT id FROM subjects WHERE id = $1', [subject_id]),
+        dbPool.query('SELECT id FROM locations WHERE id = $1', [location_id]),
+      ]);
+
+      if (!trainerCheck.rows.length)
+        throw new BadRequestException('Trainer not found');
+      if (!subjectCheck.rows.length)
+        throw new BadRequestException('Subject not found');
+      if (!locationCheck.rows.length)
+        throw new BadRequestException('Location not found');
+
       const result = await dbPool.query(
-        `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO trainings
+         (trainer_id, subject_id, location_id, start_date, end_date, max_participants, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING *`,
-        [name, phone, email, bio, profileImageUrl]
+        [
+          trainer_id,
+          subject_id,
+          location_id,
+          startDateObj,
+          endDateObj,
+          max_participants,
+          status,
+        ],
       );
 
       return result.rows[0];
     } catch (error) {
-      console.error('Create trainer with image error:', error);
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException('Failed to create trainer');
+      console.error('Create training error:', error);
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException('Failed to create training');
     }
   }
 
-  // =====================================================
-  // UPLOAD TRAINER PHOTO (EXISTING – UNCHANGED)
-  // =====================================================
-  async uploadTrainerPhoto(trainerId: number, file: Express.Multer.File): Promise<any> {
+  
+  async getAllTrainings(
+    queryDto: TrainingQueryDto = {},
+  ): Promise<TrainingWithNames[]> {
+    const {
+      trainer_id,
+      subject_id,
+      location_id,
+      status,
+      start_date_from,
+      start_date_to,
+      page = 1,
+      limit = 10,
+    } = queryDto;
+
+    // COALESCE(p.participant_count, 0) AS total_participants]
+    //  LEFT JOIN (
+    //       SELECT training_id, COUNT(*) AS participant_count
+    //       FROM participants
+    //       GROUP BY training_id
+    //     ) p ON t.id = p.training_id
+
     try {
-      const trainerCheck = await dbPool.query(
-        'SELECT id FROM trainers WHERE id = $1',
-        [trainerId]
-      );
-      if (trainerCheck.rows.length === 0) {
-        throw new NotFoundException('Trainer not found');
+      let query = `
+        SELECT
+          t.*,
+          tr.name AS trainer_name,
+          tr.profile_image_url AS trainer_profile_image,
+          s.name AS subject_name,
+          l.village,
+          l.block,
+          l.district,
+          l.state,
+          l.district_cd,
+          l.block_cd,
+          l.latitude,
+          l.longitude,
+          l.address_line,
+          COALESCE(t.actual_participants, 0) AS total_participants
+        FROM trainings t
+        LEFT JOIN trainers tr ON t.trainer_id = tr.id
+        LEFT JOIN subjects s ON t.subject_id = s.id
+        LEFT JOIN locations l ON t.location_id = l.id
+        WHERE 1=1
+      `;
+
+      const params: any[] = [];
+      let paramCount = 0;
+
+      if (trainer_id) {
+        params.push(trainer_id);
+        query += ` AND t.trainer_id = $${++paramCount}`;
+      }
+      if (subject_id) {
+        params.push(subject_id);
+        query += ` AND t.subject_id = $${++paramCount}`;
+      }
+      if (location_id) {
+        params.push(location_id);
+        query += ` AND t.location_id = $${++paramCount}`;
+      }
+      if (status) {
+        params.push(status);
+        query += ` AND t.status = $${++paramCount}`;
+      }
+      if (start_date_from) {
+        params.push(new Date(start_date_from));
+        query += ` AND t.start_date >= $${++paramCount}`;
+      }
+      if (start_date_to) {
+        params.push(new Date(start_date_to));
+        query += ` AND t.start_date <= $${++paramCount}`;
       }
 
-      this.validateFile(file);
+      query += ` ORDER BY t.start_date DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+      params.push(+limit, (+page - 1) * +limit);
 
-      const uniqueFilename = this.generateUniqueFilename(file.originalname, 'trainer');
-      const uploadPath = './uploads';
+      const result = await dbPool.query(query, params);
 
-      if (!fs.existsSync(uploadPath)) {
-        fs.mkdirSync(uploadPath, { recursive: true });
+      return result.rows.map((row) => ({
+        id: row.id,
+        trainer_id: row.trainer_id,
+        subject_id: row.subject_id,
+        location_id: row.location_id,
+        start_date: row.start_date,
+        end_date: row.end_date,
+        max_participants: row.max_participants,
+        actual_participants: row.actual_participants,
+        status: row.status,
+        created_at: row.created_at,
+
+        trainer_name: row.trainer_name,
+        trainer_profile_image: row.trainer_profile_image,
+
+        subject_name: row.subject_name,
+        location_details: {
+          village: row.village,
+          block: row.block,
+          district: row.district,
+          state: row.state,
+          district_cd: row.district_cd,
+          block_cd: row.block_cd,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          address_line: row.address_line,
+        },
+        total_participants: row.total_participants,
+      }));
+    } catch (error) {
+      console.error('Get all trainings error:', error);
+      throw new BadRequestException('Failed to fetch trainings');
+    }
+  }
+
+  // ================= GET TRAINING BY ID =================
+  //COALESCE(p.participant_count, 0) AS total_participants
+  // LEFT JOIN (
+  //         SELECT training_id, COUNT(*) AS participant_count
+  //         FROM participants
+  //         GROUP BY training_id
+  //       ) p ON t.id = p.training_id
+
+  async getTrainingById(id: number): Promise<TrainingWithNames> {
+    try {
+      const result = await dbPool.query(
+        `
+        SELECT
+          t.*,
+          tr.name AS trainer_name,
+          tr.profile_image_url AS trainer_profile_image,
+          s.name AS subject_name,
+          l.village,
+          l.block,
+          l.district,
+          l.state,
+          l.latitude,
+          l.longitude,
+          l.address_line,
+          COALESCE(t.actual_participants, 0) AS total_participants
+        FROM trainings t
+        LEFT JOIN trainers tr ON t.trainer_id = tr.id
+        LEFT JOIN subjects s ON t.subject_id = s.id
+        LEFT JOIN locations l ON t.location_id = l.id
+        WHERE t.id = $1
+      `,
+        [id],
+      );
+
+      if (!result.rows.length) {
+        throw new NotFoundException('Training not found');
       }
 
-      const filePath = path.join(uploadPath, uniqueFilename);
-      fs.writeFileSync(filePath, file.buffer);
-
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/${uniqueFilename}`;
-
-      await dbPool.query(
-        'UPDATE trainers SET profile_image_url = $1 WHERE id = $2',
-        [fileUrl, trainerId]
-      );
+      const row = result.rows[0];
 
       return {
-        file_url: fileUrl,
-        file_name: uniqueFilename,
-        file_size: file.size,
-        file_type: file.mimetype,
-        reference_id: trainerId,
-        type: 'trainer',
-        uploaded_at: new Date()
+        id: row.id,
+        trainer_id: row.trainer_id,
+        subject_id: row.subject_id,
+        location_id: row.location_id,
+        start_date: row.start_date,
+        end_date: row.end_date,
+        max_participants: row.max_participants,
+        actual_participants: row.actual_participants,
+        status: row.status,
+        created_at: row.created_at,
+
+        trainer_name: row.trainer_name,
+        trainer_profile_image: row.trainer_profile_image,
+
+        subject_name: row.subject_name,
+        location_details: {
+          village: row.village,
+          block: row.block,
+          district: row.district,
+          state: row.state,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          address_line: row.address_line,
+        },
+        total_participants: row.total_participants,
       };
     } catch (error) {
-      console.error('Upload trainer photo error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new BadRequestException('Failed to upload trainer photo');
+      console.error('Get training by ID error:', error);
+      if (error instanceof NotFoundException) throw error;
+      throw new BadRequestException('Failed to fetch training');
     }
   }
 
-  // =====================================================
-  // VALIDATE FILE (EXISTING – UNCHANGED)
-  // =====================================================
-  private validateFile(file: Express.Multer.File): void {
-    if (!file) {
-      throw new BadRequestException('No file uploaded');
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      throw new BadRequestException('File size too large. Maximum size is 5MB');
-    }
-
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    if (!allowedTypes.includes(file.mimetype)) {
-      throw new BadRequestException(
-        `File type not allowed. Allowed types: ${allowedTypes.join(', ')}`
-      );
-    }
+  // ================= DETAILS (REUSED) =================
+  async getTrainingWithDetails(id: number): Promise<TrainingWithNames> {
+    return this.getTrainingById(id);
   }
 
-  // =====================================================
-  // GENERATE UNIQUE FILENAME (UNCHANGED)
-  // =====================================================
-  private generateUniqueFilename(originalName: string, prefix: string): string {
-    const extension = path.extname(originalName);
-    const baseName = path.basename(originalName, extension);
-    const timestamp = Date.now();
-    const randomString = crypto.randomBytes(8).toString('hex');
-    return `${prefix}_${baseName}_${timestamp}_${randomString}${extension}`;
-  }
-
-  // =====================================================
-  // CREATE TRAINER (OLD – UNCHANGED)
-  // =====================================================
-  async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
-    const { name, phone, email, bio, profile_image_url } = createDto;
-
+  // ================= UPDATE TRAINING =================
+  async updateTraining(
+    id: number,
+    updateDto: UpdateTrainingDto,
+  ): Promise<Training> {
     try {
-      if (phone) {
-        const existingPhone = await dbPool.query(
-          'SELECT id FROM trainers WHERE phone = $1',
-          [phone]
-        );
-        if (existingPhone.rows.length > 0) {
-          throw new BadRequestException('Phone number already exists');
+      const updates: string[] = [];
+      const params: any[] = [];
+      let paramCount = 0;
+
+      for (const [key, value] of Object.entries(updateDto)) {
+        if (value !== undefined) {
+          params.push(value);
+          updates.push(`${key} = $${++paramCount}`);
         }
       }
 
-      if (email) {
-        const existingEmail = await dbPool.query(
-          'SELECT id FROM trainers WHERE email = $1',
-          [email]
+      if (!updates.length) {
+        throw new BadRequestException('No fields to update');
+      }
+
+      params.push(id);
+      const result = await dbPool.query(
+        `UPDATE trainings SET ${updates.join(', ')} WHERE id = $${++paramCount} RETURNING *`,
+        params,
+      );
+
+      if (!result.rows.length)
+        throw new NotFoundException('Training not found');
+      return result.rows[0];
+    } catch (error) {
+      console.error('Update training error:', error);
+      throw error;
+    }
+  }
+
+  // ================= DELETE TRAINING =================
+  async deleteTraining(id: number): Promise<void> {
+    try {
+      const participantCheck = await dbPool.query(
+        'SELECT id FROM participants WHERE training_id = $1 LIMIT 1',
+        [id],
+      );
+
+      if (participantCheck.rows.length) {
+        throw new BadRequestException(
+          'Cannot delete training: it has registered participants',
         );
-        if (existingEmail.rows.length > 0) {
-          throw new BadRequestException('Email already exists');
-        }
       }
 
       const result = await dbPool.query(
-        `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [name, phone, email, bio, profile_image_url]
+        'DELETE FROM trainings WHERE id = $1 RETURNING id',
+        [id],
       );
 
-      return result.rows[0];
+      if (!result.rows.length)
+        throw new NotFoundException('Training not found');
     } catch (error) {
-      console.error('Create trainer error:', error);
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException('Failed to create trainer');
-    }
-  }
-
-  // =====================================================
-  // GET / UPDATE / DELETE (ALL UNCHANGED)
-  // =====================================================
-  // async getAllTrainers(queryDto: TrainerQueryDto = {}): Promise<Trainer[]> {
-  //   const { search, page = 1, limit = 10 } = queryDto;
-
-  //   let query = `SELECT * FROM trainers WHERE 1=1`;
-  //   const params: any[] = [];
-  //   let paramCount = 0;
-
-  //   if (search) {
-  //     paramCount++;
-  //     query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
-  //     params.push(`%${search}%`);
-  //   }
-
-  //   query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-  //   params.push(limit, (page - 1) * limit);
-
-  //   const result = await dbPool.query(query, params);
-  //   return result.rows;
-  // }
-
-  async getAllTrainers(queryDto: TrainerQueryDto = {}): Promise<Trainer[]> {
-  const { search, page = 1, limit = 10 } = queryDto;
-
-  // ===== DEBUG START =====
-  const dbInfo = await dbPool.query(`
-    SELECT
-      current_database() AS database,
-      current_schema() AS schema
-  `);
-
-  console.log("DB INFO:", dbInfo.rows);
-
-  const stats = await dbPool.query(`
-    SELECT COUNT(*) AS total,
-           MAX(id) AS max_id
-    FROM trainers
-  `);
-
-  console.log("TRAINERS STATS:", stats.rows);
-  // ===== DEBUG END =====
-
-  let query = `SELECT * FROM trainers WHERE 1=1`;
-  const params: any[] = [];
-  let paramCount = 0;
-
-  if (search) {
-    paramCount++;
-    query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
-    params.push(`%${search}%`);
-  }
-
-  query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-  params.push(limit, (page - 1) * limit);
-
-  const result = await dbPool.query(query, params);
-
-  return result.rows;
-}
-
-  async getTrainerById(id: number): Promise<Trainer> {
-    const result = await dbPool.query(
-      'SELECT * FROM trainers WHERE id = $1',
-      [id]
-    );
-
-    if (result.rows.length === 0) {
-      throw new NotFoundException('Trainer not found');
-    }
-
-    return result.rows[0];
-  }
-
-  async updateTrainer(id: number, updateDto: UpdateTrainerDto): Promise<Trainer> {
-    const updates: string[] = [];
-    const params: any[] = [];
-    let paramCount = 0;
-
-    for (const [key, value] of Object.entries(updateDto)) {
-      if (value !== undefined) {
-        paramCount++;
-        updates.push(`${key} = $${paramCount}`);
-        params.push(value);
-      }
-    }
-
-    if (!updates.length) {
-      return this.getTrainerById(id);
-    }
-
-    paramCount++;
-    params.push(id);
-
-    const result = await dbPool.query(
-      `UPDATE trainers SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`,
-      params
-    );
-
-    if (!result.rows.length) {
-      throw new NotFoundException('Trainer not found');
-    }
-
-    return result.rows[0];
-  }
-
-  async deleteTrainer(id: number): Promise<void> {
-    const result = await dbPool.query(
-      'DELETE FROM trainers WHERE id = $1 RETURNING id',
-      [id]
-    );
-
-    if (!result.rows.length) {
-      throw new NotFoundException('Trainer not found');
+      console.error('Delete training error:', error);
+      throw error;
     }
   }
 }
