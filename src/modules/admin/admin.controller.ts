@@ -113,4 +113,11 @@ export class AdminController {
       body.newPassword,
     );
   }
+
+  //for development purposes only, to reset the password of the first admin user
+
+  @Post('dev-reset-password')
+  async devResetPassword() {
+    return this.adminService.adminResetPassword(1, 'Admin@123');
+  }
 }

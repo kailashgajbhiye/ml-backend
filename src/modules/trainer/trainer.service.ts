@@ -168,52 +168,10 @@ export class TrainerService {
   // =====================================================
   // CREATE TRAINER (OLD – UNCHANGED)
   // =====================================================
-  // async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
-  //   const { name, phone, email, bio, profile_image_url } = createDto;
-
-  //   try {
-  //     if (phone) {
-  //       const existingPhone = await dbPool.query(
-  //         'SELECT id FROM trainers WHERE phone = $1',
-  //         [phone]
-  //       );
-  //       if (existingPhone.rows.length > 0) {
-  //         throw new BadRequestException('Phone number already exists');
-  //       }
-  //     }
-
-  //     if (email) {
-  //       const existingEmail = await dbPool.query(
-  //         'SELECT id FROM trainers WHERE email = $1',
-  //         [email]
-  //       );
-  //       if (existingEmail.rows.length > 0) {
-  //         throw new BadRequestException('Email already exists');
-  //       }
-  //     }
-
-  //     const result = await dbPool.query(
-  //       `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
-  //        VALUES ($1, $2, $3, $4, $5)
-  //        RETURNING *`,
-  //       [name, phone, email, bio, profile_image_url]
-  //     );
-
-  //     return result.rows[0];
-  //   } catch (error) {
-  //     console.error('Create trainer error:', error);
-  //     if (error instanceof BadRequestException) {
-  //       throw error;
-  //     }
-  //     throw new BadRequestException('Failed to create trainer');
-  //   }
-  // }
-
-    async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
+  async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
     const { name, phone, email, bio, profile_image_url } = createDto;
 
     try {
-      // 1. Phone Check (Sirf tab chalega agar phone diya ho)
       if (phone) {
         const existingPhone = await dbPool.query(
           'SELECT id FROM trainers WHERE phone = $1',
@@ -224,7 +182,6 @@ export class TrainerService {
         }
       }
 
-      // 2. Email Check (Sirf tab chalega agar email diya ho)
       if (email) {
         const existingEmail = await dbPool.query(
           'SELECT id FROM trainers WHERE email = $1',
@@ -235,14 +192,11 @@ export class TrainerService {
         }
       }
 
-      // 3. Insert Data
-      // Note: Humne `phone || null` use kiya hai. Agar user phone nahi bhejega to undefined jayega, 
-      // jo `null` mein convert ho jayega taake DB accept kar le.
       const result = await dbPool.query(
         `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING *`,
-        [name, phone || null, email || null, bio || null, profile_image_url || null]
+        [name, phone, email, bio, profile_image_url]
       );
 
       return result.rows[0];
@@ -258,25 +212,64 @@ export class TrainerService {
   // =====================================================
   // GET / UPDATE / DELETE (ALL UNCHANGED)
   // =====================================================
+  // async getAllTrainers(queryDto: TrainerQueryDto = {}): Promise<Trainer[]> {
+  //   const { search, page = 1, limit = 10 } = queryDto;
+
+  //   let query = `SELECT * FROM trainers WHERE 1=1`;
+  //   const params: any[] = [];
+  //   let paramCount = 0;
+
+  //   if (search) {
+  //     paramCount++;
+  //     query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
+  //     params.push(`%${search}%`);
+  //   }
+
+  //   query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+  //   params.push(limit, (page - 1) * limit);
+
+  //   const result = await dbPool.query(query, params);
+  //   return result.rows;
+  // }
+
   async getAllTrainers(queryDto: TrainerQueryDto = {}): Promise<Trainer[]> {
-    const { search, page = 1, limit = 10 } = queryDto;
+  const { search, page = 1, limit = 10 } = queryDto;
 
-    let query = `SELECT * FROM trainers WHERE 1=1`;
-    const params: any[] = [];
-    let paramCount = 0;
+  // ===== DEBUG START =====
+  const dbInfo = await dbPool.query(`
+    SELECT
+      current_database() AS database,
+      current_schema() AS schema
+  `);
 
-    if (search) {
-      paramCount++;
-      query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
-      params.push(`%${search}%`);
-    }
+  console.log("DB INFO:", dbInfo.rows);
 
-    query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-    params.push(limit, (page - 1) * limit);
+  const stats = await dbPool.query(`
+    SELECT COUNT(*) AS total,
+           MAX(id) AS max_id
+    FROM trainers
+  `);
 
-    const result = await dbPool.query(query, params);
-    return result.rows;
+  console.log("TRAINERS STATS:", stats.rows);
+  // ===== DEBUG END =====
+
+  let query = `SELECT * FROM trainers WHERE 1=1`;
+  const params: any[] = [];
+  let paramCount = 0;
+
+  if (search) {
+    paramCount++;
+    query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
+    params.push(`%${search}%`);
   }
+
+  query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+  params.push(limit, (page - 1) * limit);
+
+  const result = await dbPool.query(query, params);
+
+  return result.rows;
+}
 
   async getTrainerById(id: number): Promise<Trainer> {
     const result = await dbPool.query(
