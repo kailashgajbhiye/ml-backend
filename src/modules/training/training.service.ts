@@ -89,143 +89,119 @@ export class TrainingService {
     }
   }
 
-  // ================= GET ALL TRAININGS =================
+  
+  async getAllTrainings(
+    queryDto: TrainingQueryDto = {},
+  ): Promise<TrainingWithNames[]> {
+    const {
+      trainer_id,
+      subject_id,
+      location_id,
+      status,
+      start_date_from,
+      start_date_to,
+      page = 1,
+      limit = 10,
+    } = queryDto;
 
-async getAllTrainings(queryDto: TrainingQueryDto = {}): Promise<TrainingWithNames[]> {
-  const {
-    trainer_id,
-    subject_id,
-    location_id,
-    status,
-    start_date_from,
-    start_date_to,
-    page = 1,
-    limit = 10
-  } = queryDto;
+    // COALESCE(p.participant_count, 0) AS total_participants]
+    //  LEFT JOIN (
+    //       SELECT training_id, COUNT(*) AS participant_count
+    //       FROM participants
+    //       GROUP BY training_id
+    //     ) p ON t.id = p.training_id
 
-  try {
-    let query = `
-      SELECT
-        t.*,
-        t.district AS training_district,
+    try {
+      let query = `
+        SELECT
+          t.*,
+          tr.name AS trainer_name,
+          tr.profile_image_url AS trainer_profile_image,
+          s.name AS subject_name,
+          l.village,
+          l.block,
+          l.district,
+          l.state,
+          l.district_cd,
+          l.block_cd,
+          l.latitude,
+          l.longitude,
+          l.address_line,
+          COALESCE(t.actual_participants, 0) AS total_participants
+        FROM trainings t
+        LEFT JOIN trainers tr ON t.trainer_id = tr.id
+        LEFT JOIN subjects s ON t.subject_id = s.id
+        LEFT JOIN locations l ON t.location_id = l.id
+        WHERE 1=1
+      `;
 
-        tr.name AS trainer_name,
-        tr.profile_image_url AS trainer_profile_image,
+      const params: any[] = [];
+      let paramCount = 0;
 
-        s.name AS subject_name,
+      if (trainer_id) {
+        params.push(trainer_id);
+        query += ` AND t.trainer_id = $${++paramCount}`;
+      }
+      if (subject_id) {
+        params.push(subject_id);
+        query += ` AND t.subject_id = $${++paramCount}`;
+      }
+      if (location_id) {
+        params.push(location_id);
+        query += ` AND t.location_id = $${++paramCount}`;
+      }
+      if (status) {
+        params.push(status);
+        query += ` AND t.status = $${++paramCount}`;
+      }
+      if (start_date_from) {
+        params.push(new Date(start_date_from));
+        query += ` AND t.start_date >= $${++paramCount}`;
+      }
+      if (start_date_to) {
+        params.push(new Date(start_date_to));
+        query += ` AND t.start_date <= $${++paramCount}`;
+      }
 
-        l.village,
-        l.block,
-        l.district AS location_district,
-        l.state,
-        l.latitude,
-        l.longitude,
-        l.address_line,
+      query += ` ORDER BY t.start_date DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+      params.push(+limit, (+page - 1) * +limit);
 
-        COALESCE(t.actual_participants, 0) AS total_participants
+      const result = await dbPool.query(query, params);
 
-      FROM trainings t
-      LEFT JOIN trainers tr ON t.trainer_id = tr.id
-      LEFT JOIN subjects s ON t.subject_id = s.id
-      LEFT JOIN locations l ON t.location_id = l.id
+      return result.rows.map((row) => ({
+        id: row.id,
+        trainer_id: row.trainer_id,
+        subject_id: row.subject_id,
+        location_id: row.location_id,
+        start_date: row.start_date,
+        end_date: row.end_date,
+        max_participants: row.max_participants,
+        actual_participants: row.actual_participants,
+        status: row.status,
+        created_at: row.created_at,
 
-      WHERE 1=1
-    `;
+        trainer_name: row.trainer_name,
+        trainer_profile_image: row.trainer_profile_image,
 
-    const params: any[] = [];
-    let paramCount = 0;
-
-    // ✅ Filters
-    if (trainer_id) {
-      params.push(trainer_id);
-      query += ` AND t.trainer_id = $${++paramCount}`;
+        subject_name: row.subject_name,
+        location_details: {
+          village: row.village,
+          block: row.block,
+          district: row.district,
+          state: row.state,
+          district_cd: row.district_cd,
+          block_cd: row.block_cd,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          address_line: row.address_line,
+        },
+        total_participants: row.total_participants,
+      }));
+    } catch (error) {
+      console.error('Get all trainings error:', error);
+      throw new BadRequestException('Failed to fetch trainings');
     }
-
-    if (subject_id) {
-      params.push(subject_id);
-      query += ` AND t.subject_id = $${++paramCount}`;
-    }
-
-    if (location_id) {
-      params.push(location_id);
-      query += ` AND t.location_id = $${++paramCount}`;
-    }
-
-    if (status) {
-      params.push(status);
-      query += ` AND t.status = $${++paramCount}`;
-    }
-
-    if (start_date_from) {
-      params.push(new Date(start_date_from));
-      query += ` AND t.start_date >= $${++paramCount}`;
-    }
-
-    if (start_date_to) {
-      params.push(new Date(start_date_to));
-      query += ` AND t.start_date <= $${++paramCount}`;
-    }
-
-    // ✅ Pagination
-    query += ` ORDER BY t.start_date DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-    params.push(+limit, (+page - 1) * +limit);
-
-    const result = await dbPool.query(query, params);
-
-    // ✅ Final Response Mapping
-    return result.rows.map(row => ({
-      id: row.id,
-      trainer_id: row.trainer_id,
-      subject_id: row.subject_id,
-      location_id: row.location_id,
-      start_date: row.start_date,
-      end_date: row.end_date,
-      max_participants: row.max_participants,
-      actual_participants: row.actual_participants,
-      status: row.status,
-      created_at: row.created_at,
-
-      // ✅ Trainer
-      trainer_name: row.trainer_name,
-      trainer_profile_image: row.trainer_profile_image,
-
-      // ✅ Subject
-      subject_name: row.subject_name,
-
-      // ✅ FLAT FIELDS (IMPORTANT — UI ke liye)
-      village: row.village,
-      block: row.block,
-
-      // 👉 decide which district you want primary
-      district: row.location_district ?? row.training_district,
-
-      // optional: dono bhi bhej do clarity ke liye
-      training_district: row.training_district,
-      location_district: row.location_district,
-
-      // ✅ Nested object (detail view ke liye)
-      location_details: {
-        village: row.village,
-        block: row.block,
-        district: row.location_district,
-        state: row.state,
-        latitude: row.latitude,
-        longitude: row.longitude,
-        address_line: row.address_line
-      },
-
-      // ✅ Participants count
-      total_participants: row.total_participants
-    }));
-
-  } catch (error) {
-    console.error('Get all trainings error:', error);
-    throw new BadRequestException('Failed to fetch trainings');
   }
-}
-
-
-
 
   // ================= GET TRAINING BY ID =================
   //COALESCE(p.participant_count, 0) AS total_participants
