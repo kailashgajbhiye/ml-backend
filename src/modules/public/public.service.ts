@@ -164,9 +164,10 @@ export class PublicService {
     // 1. Fetch training center photos & participant photos from Postgres DB
     try {
       const centerPhotos = await dbPool.query(
-        `SELECT tcp.id, tcp.photo_url, t.title AS training_title 
+        `SELECT tcp.id, tcp.photo_url, s.name AS training_title 
          FROM training_center_photos tcp 
          LEFT JOIN trainings t ON tcp.training_id = t.id 
+         LEFT JOIN subjects s ON t.subject_id = s.id 
          ORDER BY tcp.id DESC`
       );
 
@@ -187,9 +188,10 @@ export class PublicService {
       }
 
       const participantPhotos = await dbPool.query(
-        `SELECT tpp.id, tpp.photo_url, t.title AS training_title 
+        `SELECT tpp.id, tpp.photo_url, s.name AS training_title 
          FROM training_participant_photos tpp 
          LEFT JOIN trainings t ON tpp.training_id = t.id 
+         LEFT JOIN subjects s ON t.subject_id = s.id 
          ORDER BY tpp.id DESC`
       );
 
