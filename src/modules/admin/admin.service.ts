@@ -7,6 +7,7 @@ import {
 import { LoginDto } from './dto/login.dto';
 import { AdminCreateDto } from './dto/admin.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { dbPool } from '../../database/db.pool';
 import * as bcrypt from 'bcrypt';
 import { AdminUser } from './interface/admin.interface';
@@ -281,6 +282,53 @@ export class AdminService {
     return {
       message:
         'Password changed successfully. You can now login with your new password.',
+    };
+  }
+
+  // ============================
+  // ✅ FORGOT PASSWORD (RESET VIA USERNAME OR EMAIL)
+  // ============================
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    const { usernameOrEmail, newPassword } = dto;
+
+    if (!usernameOrEmail || !newPassword) {
+      throw new BadRequestException(
+        'Username/Email and new password are required',
+      );
+    }
+
+    if (newPassword.length < 6) {
+      throw new BadRequestException(
+        'New password must be at least 6 characters long',
+      );
+    }
+
+    // 1. Fetch user by username OR email
+    const result = await dbPool.query(
+      'SELECT id, username, email FROM admin_users WHERE (username = $1 OR email = $1) AND is_active = true',
+      [usernameOrEmail.trim()],
+    );
+
+    if (result.rows.length === 0) {
+      throw new NotFoundException(
+        'No active account found with the provided username or email',
+      );
+    }
+
+    const user = result.rows[0];
+
+    // 2. Hash new password & update
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await dbPool.query(
+      'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, user.id],
+    );
+
+    return {
+      message:
+        'Password reset successfully! You can now log in with your new password.',
     };
   }
 }
