@@ -51,7 +51,7 @@ export class TrainerService {
           'trainer'
         );
 
-        const uploadPath = './uploads';
+        const uploadPath = path.join(process.cwd(), 'uploads', 'trainer');
         if (!fs.existsSync(uploadPath)) {
           fs.mkdirSync(uploadPath, { recursive: true });
         }
@@ -63,7 +63,7 @@ export class TrainerService {
 
         profileImageUrl = `${
           process.env.API_BASE_URL || 'http://localhost:3000'
-        }/uploads/${uniqueFilename}`;
+        }/uploads/trainer/${uniqueFilename}`;
       }
 
       // Insert trainer
@@ -100,7 +100,7 @@ export class TrainerService {
       this.validateFile(file);
 
       const uniqueFilename = this.generateUniqueFilename(file.originalname, 'trainer');
-      const uploadPath = './uploads';
+      const uploadPath = path.join(process.cwd(), 'uploads', 'trainer');
 
       if (!fs.existsSync(uploadPath)) {
         fs.mkdirSync(uploadPath, { recursive: true });
@@ -109,7 +109,7 @@ export class TrainerService {
       const filePath = path.join(uploadPath, uniqueFilename);
       fs.writeFileSync(filePath, file.buffer);
 
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/${uniqueFilename}`;
+      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/trainer/${uniqueFilename}`;
 
       await dbPool.query(
         'UPDATE trainers SET profile_image_url = $1 WHERE id = $2',

@@ -90,14 +90,14 @@ export class PublicService {
       console.warn('Notice: Could not query trainers database table:', err.message);
     }
 
-    // 2. Scan physical uploads/trainers directory
+    // 2. Scan physical uploads/trainer directory
     try {
-      const trainersDir = path.join(process.cwd(), 'uploads', 'trainers');
+      const trainersDir = path.join(process.cwd(), 'uploads', 'trainer');
       if (fs.existsSync(trainersDir)) {
         const files = fs.readdirSync(trainersDir);
         for (const file of files) {
           if (/\.(jpg|jpeg|png|gif|webp)$/i.test(file)) {
-            const fileUrl = `${this.getBaseUrl()}/uploads/trainers/${file}`;
+            const fileUrl = `${this.getBaseUrl()}/uploads/trainer/${file}`;
             if (!galleryItems.some((item) => item.url === fileUrl)) {
               galleryItems.push({
                 id: `file_trainer_${file}`,
@@ -214,14 +214,14 @@ export class PublicService {
       console.warn('Notice: Could not query training photos tables:', err.message);
     }
 
-    // 2. Scan physical uploads/trainings directory
+    // 2. Scan physical uploads/training directory
     try {
-      const trainingsDir = path.join(process.cwd(), 'uploads', 'trainings');
+      const trainingsDir = path.join(process.cwd(), 'uploads', 'training');
       if (fs.existsSync(trainingsDir)) {
         const files = fs.readdirSync(trainingsDir);
         for (const file of files) {
           if (/\.(jpg|jpeg|png|gif|webp)$/i.test(file)) {
-            const fileUrl = `${this.getBaseUrl()}/uploads/trainings/${file}`;
+            const fileUrl = `${this.getBaseUrl()}/uploads/training/${file}`;
             if (!galleryItems.some((item) => item.url === fileUrl)) {
               galleryItems.push({
                 id: `file_training_${file}`,
