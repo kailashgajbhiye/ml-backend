@@ -51,7 +51,7 @@ export class TrainerService {
           'trainer'
         );
 
-        const uploadPath = './uploads';
+        const uploadPath = path.join(process.cwd(), 'uploads', 'trainer');
         if (!fs.existsSync(uploadPath)) {
           fs.mkdirSync(uploadPath, { recursive: true });
         }
@@ -63,7 +63,7 @@ export class TrainerService {
 
         profileImageUrl = `${
           process.env.API_BASE_URL || 'http://localhost:3000'
-        }/uploads/${uniqueFilename}`;
+        }/uploads/trainer/${uniqueFilename}`;
       }
 
       // Insert trainer
@@ -100,7 +100,7 @@ export class TrainerService {
       this.validateFile(file);
 
       const uniqueFilename = this.generateUniqueFilename(file.originalname, 'trainer');
-      const uploadPath = './uploads';
+      const uploadPath = path.join(process.cwd(), 'uploads', 'trainer');
 
       if (!fs.existsSync(uploadPath)) {
         fs.mkdirSync(uploadPath, { recursive: true });
@@ -109,7 +109,7 @@ export class TrainerService {
       const filePath = path.join(uploadPath, uniqueFilename);
       fs.writeFileSync(filePath, file.buffer);
 
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/${uniqueFilename}`;
+      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/trainer/${uniqueFilename}`;
 
       await dbPool.query(
         'UPDATE trainers SET profile_image_url = $1 WHERE id = $2',
@@ -168,52 +168,10 @@ export class TrainerService {
   // =====================================================
   // CREATE TRAINER (OLD – UNCHANGED)
   // =====================================================
-  // async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
-  //   const { name, phone, email, bio, profile_image_url } = createDto;
-
-  //   try {
-  //     if (phone) {
-  //       const existingPhone = await dbPool.query(
-  //         'SELECT id FROM trainers WHERE phone = $1',
-  //         [phone]
-  //       );
-  //       if (existingPhone.rows.length > 0) {
-  //         throw new BadRequestException('Phone number already exists');
-  //       }
-  //     }
-
-  //     if (email) {
-  //       const existingEmail = await dbPool.query(
-  //         'SELECT id FROM trainers WHERE email = $1',
-  //         [email]
-  //       );
-  //       if (existingEmail.rows.length > 0) {
-  //         throw new BadRequestException('Email already exists');
-  //       }
-  //     }
-
-  //     const result = await dbPool.query(
-  //       `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
-  //        VALUES ($1, $2, $3, $4, $5)
-  //        RETURNING *`,
-  //       [name, phone, email, bio, profile_image_url]
-  //     );
-
-  //     return result.rows[0];
-  //   } catch (error) {
-  //     console.error('Create trainer error:', error);
-  //     if (error instanceof BadRequestException) {
-  //       throw error;
-  //     }
-  //     throw new BadRequestException('Failed to create trainer');
-  //   }
-  // }
-
-    async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
+  async createTrainer(createDto: CreateTrainerDto): Promise<Trainer> {
     const { name, phone, email, bio, profile_image_url } = createDto;
 
     try {
-      // 1. Phone Check (Sirf tab chalega agar phone diya ho)
       if (phone) {
         const existingPhone = await dbPool.query(
           'SELECT id FROM trainers WHERE phone = $1',
@@ -224,7 +182,6 @@ export class TrainerService {
         }
       }
 
-      // 2. Email Check (Sirf tab chalega agar email diya ho)
       if (email) {
         const existingEmail = await dbPool.query(
           'SELECT id FROM trainers WHERE email = $1',
@@ -235,14 +192,11 @@ export class TrainerService {
         }
       }
 
-      // 3. Insert Data
-      // Note: Humne `phone || null` use kiya hai. Agar user phone nahi bhejega to undefined jayega, 
-      // jo `null` mein convert ho jayega taake DB accept kar le.
       const result = await dbPool.query(
         `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING *`,
-        [name, phone || null, email || null, bio || null, profile_image_url || null]
+        [name, phone, email, bio, profile_image_url]
       );
 
       return result.rows[0];

@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,6 +21,8 @@ import {
 import { AdminService } from './admin.service';
 import { LoginDto } from './dto/login.dto';
 import { AdminCreateDto } from './dto/admin.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { AuthGuard } from '../../utils/auth.guard';
 import { ApiKeyGuard } from '../../utils/api-key.guard';
 
@@ -112,6 +115,57 @@ export class AdminController {
       body.userId,
       body.newPassword,
     );
+  }
+
+  // ============================
+  // ✅ USER CHANGE PASSWORD (REQUIRES CURRENT PASSWORD)
+  // ============================
+  @Post('change-password')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Change user password',
+    description:
+      'Allows logged in user to change their password by verifying current password',
+  })
+  @ApiBody({ type: ChangePasswordDto })
+  async changePassword(
+    @Req() req: any,
+    @Body() changePasswordDto: ChangePasswordDto,
+  ) {
+    const userId = changePasswordDto.userId || req.user?.sub || req.user?.id;
+    return await this.adminService.changePassword(userId, changePasswordDto);
+  }
+
+  // ============================
+  // ✅ PUBLIC CHANGE PASSWORD (UNAUTHENTICATED)
+  // ============================
+  @Post('change-password-public')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Public change user password from login page',
+    description:
+      'Allows unauthenticated users to change their password by validating username and current password',
+  })
+  @ApiBody({ type: ChangePasswordDto })
+  async changePasswordPublic(@Body() changePasswordDto: ChangePasswordDto) {
+    return await this.adminService.changePasswordPublic(changePasswordDto);
+  }
+
+  // ============================
+  // ✅ PUBLIC FORGOT PASSWORD (UNAUTHENTICATED RESET BY USERNAME OR EMAIL)
+  // ============================
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Public forgot password reset',
+    description:
+      'Allows unauthenticated users to reset forgotten password using username or email',
+  })
+  @ApiBody({ type: ForgotPasswordDto })
+  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
+    return await this.adminService.forgotPassword(forgotPasswordDto);
   }
 
   //for development purposes only, to reset the password of the first admin user

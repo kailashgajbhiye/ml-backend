@@ -22,7 +22,7 @@ export class AuthGuard implements CanActivate {
     try {
       // Verify token and attach user to request
       const payload = this.jwtService.verify(token, {
-        secret: process.env.JWT_SECRET || 'your-secret-key',
+        secret: process.env.JWT_SECRET || '$124@@psureshkumar%$123',
       });
       
       this.logger.log(`Token verified successfully. Payload: ${JSON.stringify(payload)}`);

@@ -6,6 +6,7 @@ export const dbPool = new Pool({
   host: process.env.DB_HOST || 'localhost',
   database: process.env.DB_NAME || 'ML',  
   password: process.env.DB_PASSWORD || 'Ibitf_Project_Db@2026',      
+
   port: parseInt(process.env.DB_PORT ?? '5432'),
   max: 20, 
   idleTimeoutMillis: 30000, 
@@ -13,7 +14,7 @@ export const dbPool = new Pool({
 });
 
 // Test connection
-dbPool.on('connect', () => {  
+dbPool.on('connect', () => {
   console.log('Database connected successfully');
 });
 

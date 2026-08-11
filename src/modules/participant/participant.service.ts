@@ -56,13 +56,65 @@ export class ParticipantService {
         }
       }
 
+      const trainingResult = await dbPool.query(
+        `
+  SELECT
+    t.trainer_id,
+    s.name AS training,
+    l.village
+  FROM trainings t
+  LEFT JOIN subjects s ON t.subject_id = s.id
+  LEFT JOIN locations l ON t.location_id = l.id
+  WHERE t.id = $1
+  `,
+        [training_id],
+      );
+
+      if (!trainingResult.rows.length) {
+        throw new BadRequestException('Training not found');
+      }
+
+      const trainingInfo = trainingResult.rows[0];
+
       // Insert new participant
       const result = await dbPool.query(
-        `INSERT INTO participants (training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
-         RETURNING *`,
+        // `INSERT INTO participants (training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status)
+        //  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        //  RETURNING *`,
+        ` INSERT INTO participants (
+training_id,
+trainer_id,
+training,
+village,
+name,
+phone,
+age,
+caste,
+education,
+category,
+profile_image_url,
+attendance_status
+)
+VALUES (
+$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12
+)
+RETURNING *`,
+        // [
+        //   training_id,
+        //   name,
+        //   phone,
+        //   age,
+        //   caste,
+        //   education,
+        //   category,
+        //   profile_image_url,
+        //   attendance_status,
+        // ],
         [
           training_id,
+          trainingInfo.trainer_id,
+          trainingInfo.training,
+          trainingInfo.village,
           name,
           phone,
           age,
@@ -91,26 +143,6 @@ export class ParticipantService {
   }
 
   // Get all participants with optional filters (with JOIN for training details)
-  // LEFT JOIN trainings t ON p.training_id = t.id
-  //LEFT JOIN trainings t ON p.training = t.subject
-
-  //   SELECT
-  //           p.*,
-  //           tr.name as trainer_name,
-  //           s.name as subject_name,
-  //           l.village,
-  //           l.block,
-  //           l.district,
-  //           l.state,
-  //           l.latitude,
-  //           l.longitude,
-  //           t.start_date
-  //         FROM participants p
-  //         LEFT JOIN trainings t
-  // ON p.trainer_id = t.trainer_id
-  // AND p.training = t.subject
-  // AND p.village = t.village
-
   async getAllParticipants(
     queryDto: ParticipantQueryDto = {},
   ): Promise<ParticipantWithTrainingDetails[]> {
@@ -127,26 +159,21 @@ export class ParticipantService {
 
     try {
       let query = `
-        
-SELECT DISTINCT ON (p.id)
-    p.*,
-    tr.name as trainer_name,
-    s.name as subject_name,
-    l.village,
-    l.block,
-    l.district,
-    l.state,
-    l.district_cd,
-    l.block_cd,
-    l.latitude,
-    l.longitude,
-    t.start_date
-FROM participants p
-LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
-AND p.training = t.subject
-AND p.village = t.village
-        
+        SELECT DISTINCT ON (p.id)
+          p.*,
+          tr.name as trainer_name,
+          s.name as subject_name,
+          l.village,
+          l.block,
+          l.district,
+          l.state,
+          l.district_cd,
+          l.block_cd,
+          l.latitude,
+          l.longitude,
+          t.start_date
+        FROM participants p
+        LEFT JOIN trainings t ON p.training_id = t.id
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         LEFT JOIN locations l ON t.location_id = l.id
@@ -156,13 +183,11 @@ AND p.village = t.village
       const params: any[] = [];
       let paramCount = 0;
 
-      // Add filters
-      //AND p.training_id = $
-      // if (training_id) {
-      //   paramCount++;
-      //   query += ` AND p.training = $${paramCount}`;
-      //   params.push(training_id);
-      // }
+      if (training_id) {
+        paramCount++;
+        query += ` AND p.training_id = $${paramCount}`;
+        params.push(training_id);
+      }
       if (name) {
         paramCount++;
         query += ` AND p.name ILIKE $${paramCount}`;
@@ -188,9 +213,8 @@ AND p.village = t.village
         query += ` AND p.attendance_status = $${paramCount}`;
         params.push(attendance_status);
       }
-      // ORDER BY p.created_at DESC
 
-      query += `ORDER BY p.id, t.id  LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+      query += ` ORDER BY p.id, t.id LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
       params.push(
         parseInt(limit.toString()),
         (parseInt(page.toString()) - 1) * parseInt(limit.toString()),
@@ -198,14 +222,10 @@ AND p.village = t.village
 
       const result = await dbPool.query(query, params);
 
-      // Convert results to Participant objects with joined data
       return result.rows.map((row) => ({
         id: row.id,
-        training: row.training,
         training_id: row.training_id,
-        // id: row.id,
-        // trainer_id: row.trainer_id,
-        // training: row.training,
+        training: row.training,
         name: row.name,
         phone: row.phone,
         age: row.age,
@@ -279,10 +299,8 @@ AND p.village = t.village
           l.longitude,
           t.start_date
         FROM participants p
-       LEFT JOIN trainings t
-ON p.trainer_id = t.trainer_id
-AND p.training = t.subject
-AND p.village = t.village
+        LEFT JOIN trainings t
+        ON p.training_id = t.id
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
         LEFT JOIN locations l ON t.location_id = l.id

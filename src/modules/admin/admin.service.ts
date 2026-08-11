@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { LoginDto } from './dto/login.dto';
 import { AdminCreateDto } from './dto/admin.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { dbPool } from '../../database/db.pool';
 import * as bcrypt from 'bcrypt';
 import { AdminUser } from './interface/admin.interface';
@@ -18,7 +20,7 @@ export class AdminService {
 
   // ============================
   // LOGIN
-  // ============================
+  
   async login(loginDto: LoginDto): Promise<{ token: string; user: AdminUser }> {
     const { username, password } = loginDto;
 
@@ -173,5 +175,160 @@ export class AdminService {
     );
 
     return { message: 'Password reset successfully by admin' };
+  }
+
+  // ============================
+  // ✅ USER CHANGE PASSWORD (WITH CURRENT PASSWORD VERIFICATION)
+  // ============================
+  async changePassword(
+    userId: number,
+    changePasswordDto: ChangePasswordDto,
+  ): Promise<{ message: string }> {
+    const { currentPassword, newPassword } = changePasswordDto;
+
+    if (!currentPassword || !newPassword) {
+      throw new BadRequestException(
+        'Current password and new password are required',
+      );
+    }
+
+    if (newPassword.length < 6) {
+      throw new BadRequestException(
+        'New password must be at least 6 characters long',
+      );
+    }
+
+    // 1. Fetch user from DB with password_hash
+    const result = await dbPool.query(
+      'SELECT id, password_hash FROM admin_users WHERE id = $1 AND is_active = true',
+      [userId],
+    );
+
+    if (result.rows.length === 0) {
+      throw new NotFoundException('User not found');
+    }
+
+    const user = result.rows[0];
+
+    // 2. Verify current password
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password_hash,
+    );
+
+    if (!isCurrentPasswordValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    // 3. Hash new password & update
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await dbPool.query(
+      'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, userId],
+    );
+
+    return { message: 'Password changed successfully' };
+  }
+
+  // ============================
+  // ✅ PUBLIC CHANGE PASSWORD (FOR UNAUTHENTICATED USERS ON LOGIN PAGE)
+  // ============================
+  async changePasswordPublic(
+    dto: ChangePasswordDto,
+  ): Promise<{ message: string }> {
+    const { username, currentPassword, newPassword } = dto;
+
+    if (!username || !currentPassword || !newPassword) {
+      throw new BadRequestException(
+        'Username, current password, and new password are required',
+      );
+    }
+
+    if (newPassword.length < 6) {
+      throw new BadRequestException(
+        'New password must be at least 6 characters long',
+      );
+    }
+
+    // 1. Fetch user by username
+    const result = await dbPool.query(
+      'SELECT id, password_hash FROM admin_users WHERE username = $1 AND is_active = true',
+      [username],
+    );
+
+    if (result.rows.length === 0) {
+      throw new BadRequestException('Invalid username or current password');
+    }
+
+    const user = result.rows[0];
+
+    // 2. Verify current password
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password_hash,
+    );
+
+    if (!isCurrentPasswordValid) {
+      throw new BadRequestException('Invalid username or current password');
+    }
+
+    // 3. Hash new password & update
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await dbPool.query(
+      'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, user.id],
+    );
+
+    return {
+      message:
+        'Password changed successfully. You can now login with your new password.',
+    };
+  }
+
+  // ============================
+  // ✅ FORGOT PASSWORD (RESET VIA USERNAME OR EMAIL)
+  // ============================
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    const { usernameOrEmail, newPassword } = dto;
+
+    if (!usernameOrEmail || !newPassword) {
+      throw new BadRequestException(
+        'Username/Email and new password are required',
+      );
+    }
+
+    if (newPassword.length < 6) {
+      throw new BadRequestException(
+        'New password must be at least 6 characters long',
+      );
+    }
+
+    // 1. Fetch user by username OR email
+    const result = await dbPool.query(
+      'SELECT id, username, email FROM admin_users WHERE (username = $1 OR email = $1) AND is_active = true',
+      [usernameOrEmail.trim()],
+    );
+
+    if (result.rows.length === 0) {
+      throw new NotFoundException(
+        'No active account found with the provided username or email',
+      );
+    }
+
+    const user = result.rows[0];
+
+    // 2. Hash new password & update
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await dbPool.query(
+      'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, user.id],
+    );
+
+    return {
+      message:
+        'Password reset successfully! You can now log in with your new password.',
+    };
   }
 }

@@ -53,16 +53,33 @@ export class FileUploadService {
     return `${type || 'general'}_${baseName}_${timestamp}_${randomString}${extension}`;
   }
 
+  private getUploadPath(type?: string): { directory: string; urlPath: string } {
+    const folder = type === 'trainer'
+      ? 'trainer'
+      : ['training', 'training_center', 'participant'].includes(type || '')
+        ? 'training'
+        : '';
+
+    return {
+      directory: folder ? path.join(this.config.uploadPath, folder) : this.config.uploadPath,
+      urlPath: folder ? `${folder}/` : '',
+    };
+  }
+
   async uploadFile(file: Express.Multer.File, uploadDto: FileUploadDto): Promise<FileUploadResponse> {
     try {
       this.validateFile(file);
 
       const uniqueFilename = this.generateUniqueFilename(file.originalname, uploadDto.type);
-      const filePath = path.join(this.config.uploadPath, uniqueFilename);
+      const uploadLocation = this.getUploadPath(uploadDto.type);
+      if (!fs.existsSync(uploadLocation.directory)) {
+        fs.mkdirSync(uploadLocation.directory, { recursive: true });
+      }
+      const filePath = path.join(uploadLocation.directory, uniqueFilename);
 
       fs.writeFileSync(filePath, file.buffer);
 
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:5058'}/uploads/${uniqueFilename}`;
+      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:5058'}/uploads/${uploadLocation.urlPath}${uniqueFilename}`;
 
       const response: FileUploadResponse = {
         file_url: fileUrl,
