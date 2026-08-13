@@ -92,12 +92,12 @@ export class PublicService {
 
     // 2. Scan physical uploads/trainer directory
     try {
-      const trainersDir = path.join(process.cwd(), 'uploads', 'trainer');
+      const trainersDir = path.join(process.cwd(), 'uploads', 'trainers');
       if (fs.existsSync(trainersDir)) {
         const files = fs.readdirSync(trainersDir);
         for (const file of files) {
           if (/\.(jpg|jpeg|png|gif|webp)$/i.test(file)) {
-            const fileUrl = `${this.getBaseUrl()}/uploads/trainer/${file}`;
+            const fileUrl = `${this.getBaseUrl()}/uploads/trainers/${file}`;
             if (!galleryItems.some((item) => item.url === fileUrl)) {
               galleryItems.push({
                 id: `file_trainer_${file}`,
