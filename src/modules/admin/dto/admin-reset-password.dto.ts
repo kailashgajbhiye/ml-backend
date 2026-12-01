@@ -1,10 +1,14 @@
-import { IsNumber, IsString, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsInt, IsString, Min, MinLength, MaxLength } from 'class-validator';
 
 export class AdminResetPasswordDto {
-  @IsNumber()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   userId: number;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(12)
+  @MaxLength(72)
   newPassword: string;
 }

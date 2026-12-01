@@ -27,6 +27,19 @@ export interface TrainingStats {
 }
 
 export interface ParticipantStats {
+  by_social_category: Array<{
+    social_category: 'GEN' | 'OBC' | 'SC' | 'ST' | 'EWS' | 'UNKNOWN';
+    count: number;
+  }>;
+  by_gender: Array<{
+    gender: 'Female' | 'Male' | 'Unknown';
+    count: number;
+  }>;
+  social_category_gender: Array<{
+    social_category: 'GEN' | 'OBC' | 'SC' | 'ST' | 'EWS' | 'UNKNOWN';
+    gender: 'Female' | 'Male' | 'Unknown';
+    count: number;
+  }>;
   by_category: Array<{
     category: string;
     count: number;

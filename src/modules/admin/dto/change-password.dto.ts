@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsNumber, MinLength } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
 
 export class ChangePasswordDto {
   @ApiProperty({
@@ -25,15 +31,7 @@ export class ChangePasswordDto {
   })
   @IsString()
   @IsNotEmpty()
-  @MinLength(6)
+  @MinLength(12)
+  @MaxLength(72)
   newPassword: string;
-
-  @ApiProperty({
-    description: 'Optional user ID if changing password for a specific user',
-    required: false,
-    example: 1,
-  })
-  @IsOptional()
-  @IsNumber()
-  userId?: number;
 }

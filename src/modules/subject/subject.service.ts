@@ -1,43 +1,55 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { CreateSubjectDto, UpdateSubjectDto, SubjectQueryDto } from './dto/subject.dto';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CreateSubjectDto,
+  UpdateSubjectDto,
+  SubjectQueryDto,
+} from './dto/subject.dto';
 import { dbPool } from '../../database/db.pool';
 import { Subject, SubjectWithStats } from './interfaces/subject.interface';
 
 @Injectable()
 export class SubjectService {
-  // Create new subject
+  // ========================================
+  // CREATE SUBJECT
+  // ========================================
   async createSubject(createDto: CreateSubjectDto): Promise<Subject> {
     const { name, description } = createDto;
 
     try {
       // Check if subject already exists
-      const existingSubject = await dbPool.query(
+      const existingSubject = await dbPool.query<{ id: number }>(
         'SELECT id FROM subjects WHERE name = $1',
-        [name]
+        [name],
       );
       if (existingSubject.rows.length > 0) {
         throw new BadRequestException('Subject with this name already exists');
       }
 
       // Insert new subject
-      const result = await dbPool.query(
+      const result = await dbPool.query<Subject>(
         `INSERT INTO subjects (name, description) 
          VALUES ($1, $2) 
          RETURNING *`,
-        [name, description]
+        [name, description],
       );
 
       return result.rows[0];
     } catch (error) {
-      console.error('Create subject error:', error);
       if (error instanceof BadRequestException) {
         throw error;
       }
+      console.error('Create subject error:', error);
       throw new BadRequestException('Failed to create subject');
     }
   }
 
-  // Get all subjects with optional search
+  // ========================================
+  // GET ALL SUBJECTS
+  // ========================================
   async getAllSubjects(queryDto: SubjectQueryDto = {}): Promise<Subject[]> {
     const { search, page = 1, limit = 10 } = queryDto;
 
@@ -48,15 +60,18 @@ export class SubjectService {
 
       // Add search filter
       if (search) {
-  paramCount++;
-  query += ` AND (name ILIKE $${paramCount} OR description ILIKE $${paramCount})`;
-  params.push(`%${search}%`);
-}
+        paramCount++;
+        query += ` AND (name ILIKE $${paramCount} OR description ILIKE $${paramCount})`;
+        params.push(`%${search}%`);
+      }
 
       query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-      params.push(parseInt(limit.toString()), (parseInt(page.toString()) - 1) * parseInt(limit.toString()));
+      params.push(
+        parseInt(limit.toString()),
+        (parseInt(page.toString()) - 1) * parseInt(limit.toString()),
+      );
 
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<Subject>(query, params);
       return result.rows;
     } catch (error) {
       console.error('Get all subjects error:', error);
@@ -64,12 +79,14 @@ export class SubjectService {
     }
   }
 
-  // Get subject by ID
+  // ========================================
+  // GET SUBJECT BY ID
+  // ========================================
   async getSubjectById(id: number): Promise<Subject> {
     try {
-      const result = await dbPool.query(
+      const result = await dbPool.query<Subject>(
         'SELECT * FROM subjects WHERE id = $1',
-        [id]
+        [id],
       );
 
       if (result.rows.length === 0) {
@@ -78,20 +95,22 @@ export class SubjectService {
 
       return result.rows[0];
     } catch (error) {
-      console.error('Get subject by ID error:', error);
       if (error instanceof NotFoundException) {
         throw error;
       }
+      console.error('Get subject by ID error:', error);
       throw new BadRequestException('Failed to fetch subject');
     }
   }
 
-  // Get subject with statistics
+  // ========================================
+  // GET SUBJECT WITH STATS
+  // ========================================
   async getSubjectWithStats(id: number): Promise<SubjectWithStats> {
     try {
-      const subjectResult = await dbPool.query(
+      const subjectResult = await dbPool.query<Subject>(
         'SELECT * FROM subjects WHERE id = $1',
-        [id]
+        [id],
       );
 
       if (subjectResult.rows.length === 0) {
@@ -99,18 +118,21 @@ export class SubjectService {
       }
 
       // Get statistics (total trainings using this subject)
-      const statsResult = await dbPool.query(`
+      const statsResult = await dbPool.query<{ total_trainings: string }>(
+        `
         SELECT COUNT(id) as total_trainings
         FROM trainings 
         WHERE subject_id = $1
-      `, [id]);
+      `,
+        [id],
+      );
 
       const subject = subjectResult.rows[0];
       const stats = statsResult.rows[0];
 
       return {
         ...subject,
-        total_trainings: parseInt(stats.total_trainings)
+        total_trainings: parseInt(stats.total_trainings),
       };
     } catch (error) {
       console.error('Get subject with stats error:', error);
@@ -121,8 +143,13 @@ export class SubjectService {
     }
   }
 
-  // Update subject
-  async updateSubject(id: number, updateDto: UpdateSubjectDto): Promise<Subject> {
+  // ========================================
+  // UPDATE SUBJECT
+  // ========================================
+  async updateSubject(
+    id: number,
+    updateDto: UpdateSubjectDto,
+  ): Promise<Subject> {
     const { name, description } = updateDto;
 
     try {
@@ -133,12 +160,14 @@ export class SubjectService {
 
       if (name !== undefined) {
         // Check if new name already exists (excluding current subject)
-        const existingSubject = await dbPool.query(
+        const existingSubject = await dbPool.query<{ id: number }>(
           'SELECT id FROM subjects WHERE name = $1 AND id != $2',
-          [name, id]
+          [name, id],
         );
         if (existingSubject.rows.length > 0) {
-          throw new BadRequestException('Subject with this name already exists');
+          throw new BadRequestException(
+            'Subject with this name already exists',
+          );
         }
 
         paramCount++;
@@ -161,7 +190,7 @@ export class SubjectService {
       params.push(id);
 
       const query = `UPDATE subjects SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`;
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<Subject>(query, params);
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Subject not found');
@@ -170,39 +199,49 @@ export class SubjectService {
       return result.rows[0];
     } catch (error) {
       console.error('Update subject error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new BadRequestException('Failed to update subject');
     }
   }
 
-  // Delete subject
+  // ========================================
+  // DELETE SUBJECT
+  // ========================================
   async deleteSubject(id: number): Promise<void> {
     try {
       // Check if subject is being used in any training
-      const trainingCheck = await dbPool.query(
+      const trainingCheck = await dbPool.query<{ id: number }>(
         'SELECT id FROM trainings WHERE subject_id = $1 LIMIT 1',
-        [id]
+        [id],
       );
 
       if (trainingCheck.rows.length > 0) {
-        throw new BadRequestException('Cannot delete subject: it is being used in trainings');
+        throw new BadRequestException(
+          'Cannot delete subject: it is being used in trainings',
+        );
       }
 
-      const result = await dbPool.query(
+      const result = await dbPool.query<{ id: number }>(
         'DELETE FROM subjects WHERE id = $1 RETURNING id',
-        [id]
+        [id],
       );
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Subject not found');
       }
     } catch (error) {
-      console.error('Delete subject error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
+      console.error('Delete subject error:', error);
       throw new BadRequestException('Failed to delete subject');
     }
   }

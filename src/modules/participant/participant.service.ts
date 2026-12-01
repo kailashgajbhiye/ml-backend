@@ -15,9 +15,35 @@ import {
   ParticipantWithTrainingDetails,
 } from './interfaces/participant.interface';
 
+interface TrainingParticipantContext {
+  trainer_id: number | null;
+  training: string | null;
+  village: string | null;
+}
+
+type ParticipantRow = Participant;
+
+interface ParticipantDetailsRow extends ParticipantRow {
+  trainer_name: string | null;
+  subject_name: string | null;
+  village: string | null;
+  block: string | null;
+  district: string | null;
+  state: string | null;
+  district_cd?: number | null;
+  block_cd?: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  start_date: Date | null;
+}
+
+type QueryValue = string | number | Date | null;
+
 @Injectable()
 export class ParticipantService {
-  // Create new participant
+  // ========================================
+  // CREATE PARTICIPANT
+  // ========================================
   async createParticipant(
     createDto: CreateParticipantDto,
   ): Promise<Participant> {
@@ -35,7 +61,7 @@ export class ParticipantService {
 
     try {
       // Validate training exists
-      const trainingCheck = await dbPool.query(
+      const trainingCheck = await dbPool.query<{ id: number }>(
         'SELECT id FROM trainings WHERE id = $1',
         [training_id],
       );
@@ -45,7 +71,7 @@ export class ParticipantService {
 
       // Check if phone already exists in this training
       if (phone) {
-        const existingPhone = await dbPool.query(
+        const existingPhone = await dbPool.query<{ id: number }>(
           'SELECT id FROM participants WHERE training_id = $1 AND phone = $2',
           [training_id, phone],
         );
@@ -56,7 +82,7 @@ export class ParticipantService {
         }
       }
 
-      const trainingResult = await dbPool.query(
+      const trainingResult = await dbPool.query<TrainingParticipantContext>(
         `
   SELECT
     t.trainer_id,
@@ -77,7 +103,7 @@ export class ParticipantService {
       const trainingInfo = trainingResult.rows[0];
 
       // Insert new participant
-      const result = await dbPool.query(
+      const result = await dbPool.query<ParticipantRow>(
         // `INSERT INTO participants (training_id, name, phone, age, caste, education, category, profile_image_url, attendance_status)
         //  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         //  RETURNING *`,
@@ -142,12 +168,15 @@ RETURNING *`,
     }
   }
 
-  // Get all participants with optional filters (with JOIN for training details)
+  // ========================================
+  // GET ALL PARTICIPANTS
+  // ========================================
   async getAllParticipants(
     queryDto: ParticipantQueryDto = {},
   ): Promise<ParticipantWithTrainingDetails[]> {
     const {
       training_id,
+      trainer_id,
       name,
       category,
       caste,
@@ -180,13 +209,18 @@ RETURNING *`,
         WHERE 1=1
       `;
 
-      const params: any[] = [];
+      const params: QueryValue[] = [];
       let paramCount = 0;
 
       if (training_id) {
         paramCount++;
         query += ` AND p.training_id = $${paramCount}`;
         params.push(training_id);
+      }
+      if (trainer_id) {
+        paramCount++;
+        query += ` AND (p.trainer_id = $${paramCount} OR t.trainer_id = $${paramCount})`;
+        params.push(trainer_id);
       }
       if (name) {
         paramCount++;
@@ -220,7 +254,7 @@ RETURNING *`,
         (parseInt(page.toString()) - 1) * parseInt(limit.toString()),
       );
 
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<ParticipantDetailsRow>(query, params);
 
       return result.rows.map((row) => ({
         id: row.id,
@@ -257,10 +291,12 @@ RETURNING *`,
     }
   }
 
-  // Get participant by ID
+  // ========================================
+  // GET PARTICIPANT BY ID
+  // ========================================
   async getParticipantById(id: number): Promise<Participant> {
     try {
-      const result = await dbPool.query(
+      const result = await dbPool.query<ParticipantRow>(
         'SELECT * FROM participants WHERE id = $1',
         [id],
       );
@@ -271,21 +307,22 @@ RETURNING *`,
 
       return result.rows[0];
     } catch (error) {
-      console.error('Get participant by ID error:', error);
       if (error instanceof NotFoundException) {
         throw error;
       }
+      console.error('Get participant by ID error:', error);
       throw new BadRequestException('Failed to fetch participant');
     }
   }
 
-  // Get participant with training details (already includes JOINs)
-  // LEFT JOIN trainings t ON p.training_id = t.id
+  // ========================================
+  // GET PARTICIPANT WITH TRAINING DETAILS
+  // ========================================
   async getParticipantWithTrainingDetails(
     id: number,
   ): Promise<ParticipantWithTrainingDetails> {
     try {
-      const result = await dbPool.query(
+      const result = await dbPool.query<ParticipantDetailsRow>(
         `
         SELECT 
           p.*,
@@ -352,7 +389,9 @@ RETURNING *`,
     }
   }
 
-  // Update participant
+  // ========================================
+  // UPDATE PARTICIPANT
+  // ========================================
   async updateParticipant(
     id: number,
     updateDto: UpdateParticipantDto,
@@ -371,7 +410,7 @@ RETURNING *`,
     try {
       // Build dynamic query
       const updates: string[] = [];
-      const params: any[] = [];
+      const params: QueryValue[] = [];
       let paramCount = 0;
 
       if (name !== undefined) {
@@ -381,7 +420,7 @@ RETURNING *`,
       }
       if (phone !== undefined) {
         // Check if phone already exists for this training (excluding current participant)
-        const existingPhone = await dbPool.query(
+        const existingPhone = await dbPool.query<{ id: number }>(
           'SELECT id FROM participants WHERE training_id = (SELECT training_id FROM participants WHERE id = $2) AND phone = $1 AND id != $2',
           [phone, id],
         );
@@ -434,7 +473,7 @@ RETURNING *`,
       params.push(id);
 
       const query = `UPDATE participants SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`;
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<ParticipantRow>(query, params);
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Participant not found');
@@ -453,10 +492,12 @@ RETURNING *`,
     }
   }
 
-  // Delete participant
+  // ========================================
+  // DELETE PARTICIPANT
+  // ========================================
   async deleteParticipant(id: number): Promise<void> {
     try {
-      const participantResult = await dbPool.query(
+      const participantResult = await dbPool.query<{ training_id: number }>(
         'SELECT training_id FROM participants WHERE id = $1',
         [id],
       );
@@ -468,7 +509,7 @@ RETURNING *`,
       const training_id = participantResult.rows[0].training_id;
 
       // Delete participant
-      const result = await dbPool.query(
+      const result = await dbPool.query<{ id: number }>(
         'DELETE FROM participants WHERE id = $1 RETURNING id',
         [id],
       );

@@ -1,42 +1,53 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { getJwtSecret } from '../config/secrets';
 import { Request } from 'express';
+
+export interface AdminJwtPayload {
+  sub: number;
+  username: string;
+  email: string;
+  role: 'admin' | 'viewer';
+  iat?: number;
+  exp?: number;
+}
+
+export interface AuthenticatedRequest extends Request {
+  user?: AdminJwtPayload;
+}
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  private readonly logger = new Logger('AuthGuard');  // String pass karein, not class
-  
   constructor(private jwtService: JwtService) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = this.extractTokenFromHeader(request);
-    
-    this.logger.log(`Extracted token: ${token ? 'exists' : 'missing'}`);
-    
+
     if (!token) {
-      this.logger.warn('No token found in request');
-      return false;
+      throw new UnauthorizedException('Authentication required');
     }
 
     try {
       // Verify token and attach user to request
-      const payload = this.jwtService.verify(token, {
-        secret: process.env.JWT_SECRET || '$124@@psureshkumar%$123',
+      const payload = this.jwtService.verify<AdminJwtPayload>(token, {
+        secret: getJwtSecret(),
       });
-      
-      this.logger.log(`Token verified successfully. Payload: ${JSON.stringify(payload)}`);
-      request['user'] = payload;
+
+      request.user = payload;
       return true;
-    } catch (error) {
-      this.logger.error(`Token verification failed: ${error.message}`);
-      return false;
+    } catch {
+      throw new UnauthorizedException('Invalid or expired token');
     }
   }
 
   private extractTokenFromHeader(request: Request): string | undefined {
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
-    this.logger.log(`Authorization header: ${request.headers.authorization}`);
     return type === 'Bearer' ? token : undefined;
   }
 }

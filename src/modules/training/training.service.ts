@@ -10,15 +10,42 @@ import {
   TrainingStatus,
 } from './dto/training.dto';
 import { dbPool } from '../../database/db.pool';
-import {
+import { Training, TrainingWithNames } from './interfaces/training.interface';
+
+type QueryValue = string | number | Date | null;
+
+type TrainingRow = Omit<
   Training,
-  TrainingWithDetails,
-  TrainingWithNames,
-} from './interfaces/training.interface';
+  'status' | 'start_date' | 'end_date' | 'training_type'
+> & {
+  status: string;
+  start_date: Date;
+  end_date: Date | null;
+  training_type: string | null;
+};
+
+interface TrainingQueryRow extends TrainingRow {
+  trainer_name: string | null;
+  trainer_profile_image: string | null;
+  subject_name: string | null;
+  village: string | null;
+  block: string | null;
+  district: string | null;
+  state: string | null;
+  district_cd: number | null;
+  block_cd: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  address_line: string | null;
+  total_participants: number;
+  training_images: string[];
+}
 
 @Injectable()
 export class TrainingService {
-  // ================= CREATE TRAINING =================
+  // ========================================
+  // CREATE TRAINING
+  // ========================================
   async createTraining(createDto: CreateTrainingDto): Promise<Training> {
     const {
       trainer_id,
@@ -28,6 +55,7 @@ export class TrainingService {
       end_date,
       max_participants = 50,
       status = TrainingStatus.SCHEDULED,
+      training_type,
     } = createDto;
 
     try {
@@ -53,9 +81,15 @@ export class TrainingService {
       }
 
       const [trainerCheck, subjectCheck, locationCheck] = await Promise.all([
-        dbPool.query('SELECT id FROM trainers WHERE id = $1', [trainer_id]),
-        dbPool.query('SELECT id FROM subjects WHERE id = $1', [subject_id]),
-        dbPool.query('SELECT id FROM locations WHERE id = $1', [location_id]),
+        dbPool.query<{ id: number }>('SELECT id FROM trainers WHERE id = $1', [
+          trainer_id,
+        ]),
+        dbPool.query<{ id: number }>('SELECT id FROM subjects WHERE id = $1', [
+          subject_id,
+        ]),
+        dbPool.query<{ id: number }>('SELECT id FROM locations WHERE id = $1', [
+          location_id,
+        ]),
       ]);
 
       if (!trainerCheck.rows.length)
@@ -65,10 +99,10 @@ export class TrainingService {
       if (!locationCheck.rows.length)
         throw new BadRequestException('Location not found');
 
-      const result = await dbPool.query(
+      const result = await dbPool.query<Training>(
         `INSERT INTO trainings
-         (trainer_id, subject_id, location_id, start_date, end_date, max_participants, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (trainer_id, subject_id, location_id, start_date, end_date, max_participants, status, training_type)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING *`,
         [
           trainer_id,
@@ -78,10 +112,19 @@ export class TrainingService {
           endDateObj,
           max_participants,
           status,
+          training_type || null,
         ],
       );
 
-      return result.rows[0];
+      const newTraining = result.rows[0];
+      if (createDto.training_image) {
+        await dbPool.query(
+          'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
+          [newTraining.id, createDto.training_image],
+        );
+      }
+
+      return newTraining;
     } catch (error) {
       console.error('Create training error:', error);
       if (error instanceof BadRequestException) throw error;
@@ -89,7 +132,9 @@ export class TrainingService {
     }
   }
 
-  
+  // ========================================
+  // GET ALL TRAININGS
+  // ========================================
   async getAllTrainings(
     queryDto: TrainingQueryDto = {},
   ): Promise<TrainingWithNames[]> {
@@ -97,6 +142,11 @@ export class TrainingService {
       trainer_id,
       subject_id,
       location_id,
+      district_cd,
+      block_cd,
+      village,
+      subject,
+      training_type,
       status,
       start_date_from,
       start_date_to,
@@ -127,7 +177,12 @@ export class TrainingService {
           l.latitude,
           l.longitude,
           l.address_line,
-          COALESCE(t.actual_participants, 0) AS total_participants
+          COALESCE(t.actual_participants, 0) AS total_participants,
+          (
+            SELECT COALESCE(json_agg(tcp.photo_url), '[]'::json)
+            FROM training_center_photos tcp
+            WHERE tcp.training_id = t.id
+          ) AS training_images
         FROM trainings t
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
@@ -135,7 +190,7 @@ export class TrainingService {
         WHERE 1=1
       `;
 
-      const params: any[] = [];
+      const params: QueryValue[] = [];
       let paramCount = 0;
 
       if (trainer_id) {
@@ -150,7 +205,36 @@ export class TrainingService {
         params.push(location_id);
         query += ` AND t.location_id = $${++paramCount}`;
       }
-      if (status) {
+      if (district_cd !== undefined && district_cd !== null && String(district_cd).trim() !== '' && !isNaN(Number(district_cd))) {
+        params.push(Number(district_cd));
+        query += ` AND l.district_cd = $${++paramCount}`;
+      }
+      if (block_cd !== undefined && block_cd !== null && String(block_cd).trim() !== '' && !isNaN(Number(block_cd))) {
+        params.push(Number(block_cd));
+        query += ` AND l.block_cd = $${++paramCount}`;
+      }
+      if (village && String(village).trim() !== '') {
+        params.push(`%${village.trim()}%`);
+        query += ` AND l.village ILIKE $${++paramCount}`;
+      }
+      if (subject && String(subject).trim() !== '') {
+        params.push(`%${subject.trim()}%`);
+        query += ` AND s.name ILIKE $${++paramCount}`;
+      }
+      if (training_type && String(training_type).trim() !== '') {
+        const typeStr = String(training_type).trim();
+        if (
+          typeStr === 'Pilot Phase' ||
+          typeStr === 'Educator Phase'
+        ) {
+          params.push(`${typeStr}%`);
+          query += ` AND t.training_type ILIKE $${++paramCount}`;
+        } else {
+          params.push(typeStr);
+          query += ` AND t.training_type = $${++paramCount}`;
+        }
+      }
+      if (status && String(status).trim() !== '') {
         params.push(status);
         query += ` AND t.status = $${++paramCount}`;
       }
@@ -159,14 +243,19 @@ export class TrainingService {
         query += ` AND t.start_date >= $${++paramCount}`;
       }
       if (start_date_to) {
-        params.push(new Date(start_date_to));
-        query += ` AND t.start_date <= $${++paramCount}`;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(start_date_to)) {
+          params.push(start_date_to);
+          query += ` AND t.start_date < ($${++paramCount}::date + INTERVAL '1 day')`;
+        } else {
+          params.push(new Date(start_date_to));
+          query += ` AND t.start_date <= $${++paramCount}`;
+        }
       }
 
       query += ` ORDER BY t.start_date DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
       params.push(+limit, (+page - 1) * +limit);
 
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<TrainingQueryRow>(query, params);
 
       return result.rows.map((row) => ({
         id: row.id,
@@ -178,6 +267,7 @@ export class TrainingService {
         max_participants: row.max_participants,
         actual_participants: row.actual_participants,
         status: row.status,
+        training_type: row.training_type ?? null,
         created_at: row.created_at,
 
         trainer_name: row.trainer_name,
@@ -196,6 +286,7 @@ export class TrainingService {
           address_line: row.address_line,
         },
         total_participants: row.total_participants,
+        training_images: row.training_images ?? [],
       }));
     } catch (error) {
       console.error('Get all trainings error:', error);
@@ -203,17 +294,12 @@ export class TrainingService {
     }
   }
 
-  // ================= GET TRAINING BY ID =================
-  //COALESCE(p.participant_count, 0) AS total_participants
-  // LEFT JOIN (
-  //         SELECT training_id, COUNT(*) AS participant_count
-  //         FROM participants
-  //         GROUP BY training_id
-  //       ) p ON t.id = p.training_id
-
+  // ========================================
+  // GET TRAINING BY ID
+  // ========================================
   async getTrainingById(id: number): Promise<TrainingWithNames> {
     try {
-      const result = await dbPool.query(
+      const result = await dbPool.query<TrainingQueryRow>(
         `
         SELECT
           t.*,
@@ -227,7 +313,12 @@ export class TrainingService {
           l.latitude,
           l.longitude,
           l.address_line,
-          COALESCE(t.actual_participants, 0) AS total_participants
+          COALESCE(t.actual_participants, 0) AS total_participants,
+          (
+            SELECT COALESCE(json_agg(tcp.photo_url), '[]'::json)
+            FROM training_center_photos tcp
+            WHERE tcp.training_id = t.id
+          ) AS training_images
         FROM trainings t
         LEFT JOIN trainers tr ON t.trainer_id = tr.id
         LEFT JOIN subjects s ON t.subject_id = s.id
@@ -253,6 +344,7 @@ export class TrainingService {
         max_participants: row.max_participants,
         actual_participants: row.actual_participants,
         status: row.status,
+        training_type: row.training_type ?? null,
         created_at: row.created_at,
 
         trainer_name: row.trainer_name,
@@ -269,6 +361,7 @@ export class TrainingService {
           address_line: row.address_line,
         },
         total_participants: row.total_participants,
+        training_images: row.training_images ?? [],
       };
     } catch (error) {
       console.error('Get training by ID error:', error);
@@ -277,25 +370,41 @@ export class TrainingService {
     }
   }
 
-  // ================= DETAILS (REUSED) =================
+  // ========================================
+  // GET TRAINING WITH DETAILS
+  // ========================================
   async getTrainingWithDetails(id: number): Promise<TrainingWithNames> {
     return this.getTrainingById(id);
   }
 
-  // ================= UPDATE TRAINING =================
+  // ========================================
+  // UPDATE TRAINING
+  // ========================================
   async updateTraining(
     id: number,
     updateDto: UpdateTrainingDto,
   ): Promise<Training> {
     try {
       const updates: string[] = [];
-      const params: any[] = [];
+      const params: QueryValue[] = [];
       let paramCount = 0;
 
-      for (const [key, value] of Object.entries(updateDto)) {
+      const editableColumns: Array<[keyof UpdateTrainingDto, string]> = [
+        ['trainer_id', 'trainer_id'],
+        ['subject_id', 'subject_id'],
+        ['location_id', 'location_id'],
+        ['start_date', 'start_date'],
+        ['end_date', 'end_date'],
+        ['max_participants', 'max_participants'],
+        ['status', 'status'],
+        ['training_type', 'training_type'],
+      ];
+
+      for (const [key, column] of editableColumns) {
+        const value = updateDto[key];
         if (value !== undefined) {
           params.push(value);
-          updates.push(`${key} = $${++paramCount}`);
+          updates.push(`${column} = $${++paramCount}`);
         }
       }
 
@@ -304,13 +413,21 @@ export class TrainingService {
       }
 
       params.push(id);
-      const result = await dbPool.query(
+      const result = await dbPool.query<Training>(
         `UPDATE trainings SET ${updates.join(', ')} WHERE id = $${++paramCount} RETURNING *`,
         params,
       );
 
       if (!result.rows.length)
         throw new NotFoundException('Training not found');
+
+      if (updateDto.training_image) {
+        await dbPool.query(
+          'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
+          [id, updateDto.training_image],
+        );
+      }
+
       return result.rows[0];
     } catch (error) {
       console.error('Update training error:', error);
@@ -318,10 +435,12 @@ export class TrainingService {
     }
   }
 
-  // ================= DELETE TRAINING =================
+  // ========================================
+  // DELETE TRAINING
+  // ========================================
   async deleteTraining(id: number): Promise<void> {
     try {
-      const participantCheck = await dbPool.query(
+      const participantCheck = await dbPool.query<{ id: number }>(
         'SELECT id FROM participants WHERE training_id = $1 LIMIT 1',
         [id],
       );
@@ -332,7 +451,7 @@ export class TrainingService {
         );
       }
 
-      const result = await dbPool.query(
+      const result = await dbPool.query<{ id: number }>(
         'DELETE FROM trainings WHERE id = $1 RETURNING id',
         [id],
       );

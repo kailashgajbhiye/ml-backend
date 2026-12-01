@@ -1,45 +1,102 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { CreateLocationDto, UpdateLocationDto, LocationQueryDto } from './dto/location.dto';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CreateLocationDto,
+  UpdateLocationDto,
+  LocationQueryDto,
+} from './dto/location.dto';
 import { dbPool } from '../../database/db.pool';
 import { Location, LocationWithStats } from './interfaces/location.interface';
 
+type QueryValue = string | number | Date | null;
+
+/**
+ * Service handling business logic for location management (Villages, Blocks, Districts, States).
+ */
 @Injectable()
 export class LocationService {
-  // Create new location
+  /**
+   * Creates a new location record after checking for duplicate village/block/district combinations.
+   * @param {CreateLocationDto} createDto - Data transfer object containing location details.
+   * @returns {Promise<Location>} The newly created location object.
+   */
   async createLocation(createDto: CreateLocationDto): Promise<Location> {
-    const { village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd } = createDto;
+    const {
+      village,
+      block,
+      district,
+      state,
+      pincode,
+      latitude,
+      longitude,
+      address_line,
+      district_cd,
+      block_cd,
+    } = createDto;
 
- 
     try {
-         const existing = await dbPool.query(
-  'SELECT id FROM locations WHERE village = $1 AND block = $2 AND district = $3',
-  [village, block, district]
-);
-if (existing.rows.length > 0) {
-  throw new BadRequestException('Location with same village/block/district already exists');
-}
+      const existing = await dbPool.query<{ id: number }>(
+        'SELECT id FROM locations WHERE village = $1 AND block = $2 AND district = $3',
+        [village, block, district],
+      );
+      if (existing.rows.length > 0) {
+        throw new BadRequestException(
+          'Location with same village/block/district already exists',
+        );
+      }
       // Insert new location
-      const result = await dbPool.query(
+      const result = await dbPool.query<Location>(
         `INSERT INTO locations (village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd) 
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) 
          RETURNING *`,
-        [village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd]
+        [
+          village,
+          block,
+          district,
+          state,
+          pincode,
+          latitude,
+          longitude,
+          address_line,
+          district_cd,
+          block_cd,
+        ],
       );
 
       return result.rows[0];
     } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
       console.error('Create location error:', error);
       throw new BadRequestException('Failed to create location');
     }
   }
 
-  // Get all locations with optional filters
+  /**
+   * Retrieves all locations matching the provided query filters with pagination support.
+   * @param {LocationQueryDto} [queryDto={}] - Filtering and pagination parameters.
+   * @returns {Promise<Location[]>} Array of location records.
+   */
   async getAllLocations(queryDto: LocationQueryDto = {}): Promise<Location[]> {
-    const { village, block, district, state, pincode, district_cd, block_cd, page = 1, limit = 10 } = queryDto;
+    const {
+      village,
+      block,
+      district,
+      state,
+      pincode,
+      district_cd,
+      block_cd,
+      page = 1,
+      limit = 10,
+    } = queryDto;
 
     try {
       let query = `SELECT * FROM locations WHERE 1=1`;
-      const params: any[] = [];
+      const params: QueryValue[] = [];
       let paramCount = 0;
 
       // Add filters
@@ -80,9 +137,12 @@ if (existing.rows.length > 0) {
       }
 
       query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-      params.push(parseInt(limit.toString()), (parseInt(page.toString()) - 1) * parseInt(limit.toString()));
+      params.push(
+        parseInt(limit.toString()),
+        (parseInt(page.toString()) - 1) * parseInt(limit.toString()),
+      );
 
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<Location>(query, params);
       return result.rows;
     } catch (error) {
       console.error('Get all locations error:', error);
@@ -90,12 +150,17 @@ if (existing.rows.length > 0) {
     }
   }
 
-  // Get location by ID
+  /**
+   * Retrieves a single location by its unique ID.
+   * @param {number} id - Location ID.
+   * @returns {Promise<Location>} The location record.
+   * @throws {NotFoundException} If location does not exist.
+   */
   async getLocationById(id: number): Promise<Location> {
     try {
-      const result = await dbPool.query(
+      const result = await dbPool.query<Location>(
         'SELECT * FROM locations WHERE id = $1',
-        [id]
+        [id],
       );
 
       if (result.rows.length === 0) {
@@ -104,20 +169,25 @@ if (existing.rows.length > 0) {
 
       return result.rows[0];
     } catch (error) {
-      console.error('Get location by ID error:', error);
       if (error instanceof NotFoundException) {
         throw error;
       }
+      console.error('Get location by ID error:', error);
       throw new BadRequestException('Failed to fetch location');
     }
   }
 
-  // Get location with statistics
+  /**
+   * Retrieves a location along with its associated statistics (e.g., total trainings held).
+   * @param {number} id - Location ID.
+   * @returns {Promise<LocationWithStats>} Location object with training statistics.
+   * @throws {NotFoundException} If location does not exist.
+   */
   async getLocationWithStats(id: number): Promise<LocationWithStats> {
     try {
-      const locationResult = await dbPool.query(
+      const locationResult = await dbPool.query<Location>(
         'SELECT * FROM locations WHERE id = $1',
-        [id]
+        [id],
       );
 
       if (locationResult.rows.length === 0) {
@@ -125,18 +195,21 @@ if (existing.rows.length > 0) {
       }
 
       // Get statistics (total trainings at this location)
-      const statsResult = await dbPool.query(`
+      const statsResult = await dbPool.query<{ total_trainings: string }>(
+        `
         SELECT COUNT(id) as total_trainings
         FROM trainings 
         WHERE location_id = $1
-      `, [id]);
+      `,
+        [id],
+      );
 
       const location = locationResult.rows[0];
       const stats = statsResult.rows[0];
 
       return {
         ...location,
-        total_trainings: parseInt(stats.total_trainings)
+        total_trainings: parseInt(stats.total_trainings, 10),
       };
     } catch (error) {
       console.error('Get location with stats error:', error);
@@ -147,14 +220,34 @@ if (existing.rows.length > 0) {
     }
   }
 
-  // Update location
-  async updateLocation(id: number, updateDto: UpdateLocationDto): Promise<Location> {
-    const { village, block, district, state, pincode, latitude, longitude, address_line, district_cd, block_cd } = updateDto;
+  /**
+   * Updates an existing location record dynamically based on provided fields.
+   * @param {number} id - Location ID to update.
+   * @param {UpdateLocationDto} updateDto - Fields to update.
+   * @returns {Promise<Location>} The updated location record.
+   * @throws {NotFoundException} If location does not exist.
+   */
+  async updateLocation(
+    id: number,
+    updateDto: UpdateLocationDto,
+  ): Promise<Location> {
+    const {
+      village,
+      block,
+      district,
+      state,
+      pincode,
+      latitude,
+      longitude,
+      address_line,
+      district_cd,
+      block_cd,
+    } = updateDto;
 
     try {
       // Build dynamic query
       const updates: string[] = [];
-      const params: any[] = [];
+      const params: QueryValue[] = [];
       let paramCount = 0;
 
       if (village !== undefined) {
@@ -218,7 +311,7 @@ if (existing.rows.length > 0) {
       params.push(id);
 
       const query = `UPDATE locations SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`;
-      const result = await dbPool.query(query, params);
+      const result = await dbPool.query<Location>(query, params);
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Location not found');
@@ -227,39 +320,53 @@ if (existing.rows.length > 0) {
       return result.rows[0];
     } catch (error) {
       console.error('Update location error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new BadRequestException('Failed to update location');
     }
   }
 
-  // Delete location
+  /**
+   * Deletes a location by ID after ensuring it is not linked to any active trainings.
+   * @param {number} id - Location ID to delete.
+   * @returns {Promise<void>}
+   * @throws {BadRequestException} If location is linked to trainings.
+   * @throws {NotFoundException} If location does not exist.
+   */
   async deleteLocation(id: number): Promise<void> {
     try {
       // Check if location is being used in any training
-      const trainingCheck = await dbPool.query(
+      const trainingCheck = await dbPool.query<{ id: number }>(
         'SELECT id FROM trainings WHERE location_id = $1 LIMIT 1',
-        [id]
+        [id],
       );
 
       if (trainingCheck.rows.length > 0) {
-        throw new BadRequestException('Cannot delete location: it is being used in trainings');
+        throw new BadRequestException(
+          'Cannot delete location: it is being used in trainings',
+        );
       }
 
-      const result = await dbPool.query(
+      const result = await dbPool.query<{ id: number }>(
         'DELETE FROM locations WHERE id = $1 RETURNING id',
-        [id]
+        [id],
       );
 
       if (result.rows.length === 0) {
         throw new NotFoundException('Location not found');
       }
     } catch (error) {
-      console.error('Delete location error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
+      console.error('Delete location error:', error);
       throw new BadRequestException('Failed to delete location');
     }
   }

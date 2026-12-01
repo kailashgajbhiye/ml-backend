@@ -27,7 +27,6 @@ import {
   TrainerQueryDto,
 } from './dto/trainer.dto';
 import { AuthGuard } from '../../utils/auth.guard';
-import { ApiKeyGuard } from '../../utils/api-key.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Trainer')
@@ -39,8 +38,10 @@ export class TrainerController {
   // CREATE TRAINER (NOW SUPPORTS IMAGE ALSO)
   // ============================
   @Post()
-  @UseGuards(AuthGuard, ApiKeyGuard)
-  @UseInterceptors(FileInterceptor('image')) // ✅ allow image
+  @UseGuards(AuthGuard)
+  @UseInterceptors(
+    FileInterceptor('image', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  ) // âœ… allow image
   @ApiConsumes('multipart/form-data')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create new trainer (with optional image)' })
@@ -56,7 +57,7 @@ export class TrainerController {
   // GET ALL TRAINERS
   // ============================
   @Get()
-  @UseGuards(AuthGuard, ApiKeyGuard)
+  @UseGuards(AuthGuard)
   @ApiBearerAuth()
   async getAllTrainers(@Query() queryDto: TrainerQueryDto) {
     return await this.trainerService.getAllTrainers(queryDto);
@@ -66,7 +67,7 @@ export class TrainerController {
   // GET TRAINER BY ID
   // ============================
   @Get(':id')
-  @UseGuards(AuthGuard, ApiKeyGuard)
+  @UseGuards(AuthGuard)
   @ApiBearerAuth()
   async getTrainerById(@Param('id') id: number) {
     return await this.trainerService.getTrainerById(id);
@@ -76,7 +77,7 @@ export class TrainerController {
   // UPDATE TRAINER
   // ============================
   @Put(':id')
-  @UseGuards(AuthGuard, ApiKeyGuard)
+  @UseGuards(AuthGuard)
   @ApiBearerAuth()
   async updateTrainer(
     @Param('id') id: number,
@@ -89,7 +90,7 @@ export class TrainerController {
   // DELETE TRAINER
   // ============================
   @Delete(':id')
-  @UseGuards(AuthGuard, ApiKeyGuard)
+  @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteTrainer(@Param('id') id: number) {
     await this.trainerService.deleteTrainer(id);
@@ -99,8 +100,10 @@ export class TrainerController {
   // UPLOAD TRAINER PHOTO (STILL WORKS)
   // ============================
   @Post(':id/upload-photo')
-  @UseGuards(AuthGuard, ApiKeyGuard)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseGuards(AuthGuard)
+  @UseInterceptors(
+    FileInterceptor('image', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Upload trainer photo' })

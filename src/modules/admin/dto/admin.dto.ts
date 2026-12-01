@@ -1,5 +1,4 @@
-import { IsNotEmpty, IsString, Length } from 'class-validator'
-
+import { IsNotEmpty, IsString, Length } from 'class-validator';
 
 export class AdminCreateDto {
   @IsString()
@@ -9,7 +8,7 @@ export class AdminCreateDto {
 
   @IsString()
   @IsNotEmpty()
-  @Length(6, 100)
+  @Length(12, 72)
   password: string;
 
   @IsString()

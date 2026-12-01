@@ -5,6 +5,6 @@ import { SubjectService } from './subject.service';
 @Module({
   controllers: [SubjectController],
   providers: [SubjectService],
-  exports: [SubjectService]
+  exports: [SubjectService],
 })
 export class SubjectModule {}

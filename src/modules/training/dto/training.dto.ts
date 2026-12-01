@@ -1,10 +1,33 @@
-import { IsNumber, IsString, IsNotEmpty, IsOptional, IsDate, IsEnum, Min, Max, IsDateString } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsEnum,
+  Min,
+  Max,
+  IsDateString,
+  IsInt,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export enum TrainingStatus {
   SCHEDULED = 'scheduled',
   ONGOING = 'ongoing',
   COMPLETED = 'completed',
-  CANCELLED = 'cancelled'
+  CANCELLED = 'cancelled',
+}
+
+export enum TrainingType {
+  PILOT_PHASE = 'Pilot Phase',
+  PILOT_PHASE_I = 'Pilot Phase I',
+  PILOT_PHASE_II = 'Pilot Phase II',
+  PILOT_PHASE_III = 'Pilot Phase III',
+  EDUCATOR_PHASE = 'Educator Phase',
+  EDUCATOR_PHASE_I = 'Educator Phase I',
+  EDUCATOR_PHASE_II = 'Educator Phase II',
+  EDUCATOR_PHASE_III = 'Educator Phase III',
+  EDUCATOR_PHASE_IV = 'Educator Phase IV',
 }
 
 export class CreateTrainingDto {
@@ -20,13 +43,13 @@ export class CreateTrainingDto {
   @IsNotEmpty()
   location_id: number;
 
-  @IsDateString()  
+  @IsDateString()
   @IsNotEmpty()
-  start_date: string;  
+  start_date: string;
 
   @IsDateString()
   @IsOptional()
-  end_date?: string;  
+  end_date?: string;
 
   @IsNumber()
   @IsOptional()
@@ -37,6 +60,14 @@ export class CreateTrainingDto {
   @IsEnum(TrainingStatus)
   @IsOptional()
   status?: TrainingStatus;
+
+  @IsOptional()
+  @IsString()
+  training_type?: string;
+
+  @IsString()
+  @IsOptional()
+  training_image?: string;
 }
 
 export class UpdateTrainingDto {
@@ -69,36 +100,84 @@ export class UpdateTrainingDto {
   @IsEnum(TrainingStatus)
   @IsOptional()
   status?: TrainingStatus;
+
+  @IsOptional()
+  @IsString()
+  training_type?: string;
+
+  @IsString()
+  @IsOptional()
+  training_image?: string;
 }
 
 export class TrainingQueryDto {
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsNumber()
   trainer_id?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsNumber()
   subject_id?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsNumber()
   location_id?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  district_cd?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  block_cd?: number;
+
+  @IsOptional()
+  @IsString()
+  village?: string;
+
+  @IsOptional()
+  @IsString()
+  subject?: string;
+
+  @IsOptional()
+  @IsString()
+  training_type?: string;
 
   @IsOptional()
   @IsString()
   status?: string;
 
   @IsOptional()
-  @IsString()
+  @IsDateString()
   start_date_from?: string;
 
   @IsOptional()
-  @IsString()
+  @IsDateString()
   start_date_to?: string;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   page?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
   limit?: number;
 }

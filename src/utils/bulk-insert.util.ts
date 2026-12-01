@@ -1,27 +1,27 @@
-import { Pool } from 'pg';
+import { dbPool } from '../database/db.pool';
 
-
-
- const pool = new Pool({
-  user: process.env.DB_USER || 'postgres',
-  host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'ML',  
-  password: process.env.DB_PASSWORD || '12345',      
-  port: parseInt(process.env.DB_PORT ?? '5432'),
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
-});
-
+type BulkInsertValue = string | number | boolean | Date | Buffer | null;
 
 export async function bulkInsert(
   table: string,
   columns: string[],
-  rows: any[][],
+  rows: BulkInsertValue[][],
 ) {
   if (!rows.length) return;
 
-  const values: any[] = [];
+  const identifiers = [table, ...columns];
+  if (
+    !identifiers.every((identifier) => /^[a-z_][a-z0-9_]*$/i.test(identifier))
+  ) {
+    throw new Error(
+      'Bulk insert table and column names must be SQL identifiers',
+    );
+  }
+  if (!columns.length || rows.some((row) => row.length !== columns.length)) {
+    throw new Error('Each bulk insert row must match the number of columns');
+  }
+
+  const values: BulkInsertValue[] = [];
 
   const placeholders = rows.map((row, i) => {
     const base = i * columns.length;
@@ -33,9 +33,9 @@ export async function bulkInsert(
   });
 
   const query = `
-    INSERT INTO ${table} (${columns.join(',')})
+    INSERT INTO "${table}" (${columns.map((column) => `"${column}"`).join(',')})
     VALUES ${placeholders.join(',')}
   `;
 
-  await pool.query(query, values);
+  await dbPool.query(query, values);
 }

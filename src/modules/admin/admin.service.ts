@@ -7,27 +7,52 @@ import {
 import { LoginDto } from './dto/login.dto';
 import { AdminCreateDto } from './dto/admin.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { dbPool } from '../../database/db.pool';
-import * as bcrypt from 'bcrypt';
-import { AdminUser } from './interface/admin.interface';
+import bcrypt from 'bcrypt';
+import {
+  AdminCredentials,
+  AdminPasswordRecord,
+  AdminUser,
+} from './interface/admin.interface';
 import { JwtService } from '@nestjs/jwt';
-import { log } from 'console';
 
+/**
+ * Service managing administrative authentication, user creation, and password management.
+ */
 @Injectable()
 export class AdminService {
   constructor(private readonly jwtService: JwtService) {}
 
-  // ============================
-  // LOGIN
-  
+  /**
+   * Validates password length and byte constraints before hashing.
+   * @param {string} password - Plain text password.
+   * @throws {BadRequestException} If password is too short or exceeds max length.
+   */
+  private assertPasswordCanBeHashed(password: string): void {
+    if (password.length < 12) {
+      throw new BadRequestException(
+        'Password must be at least 12 characters long',
+      );
+    }
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes');
+    }
+  }
+
+  /**
+   * Authenticates an admin user with username and password, updating last login and returning a JWT token.
+   * @param {LoginDto} loginDto - Login credentials (username and password).
+   * @returns {Promise<{token: string, user: AdminUser}>} JWT access token and user profile.
+   * @throws {UnauthorizedException} If credentials are invalid.
+   */
   async login(loginDto: LoginDto): Promise<{ token: string; user: AdminUser }> {
     const { username, password } = loginDto;
-
-    console.log(username, password);
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new UnauthorizedException('Login failed');
+    }
 
     try {
-      const result = await dbPool.query(
+      const result = await dbPool.query<AdminCredentials>(
         'SELECT * FROM admin_users WHERE username = $1 AND is_active = true',
         [username],
       );
@@ -38,14 +63,11 @@ export class AdminService {
 
       const admin = result.rows[0];
 
-      console.log(password, admin.password_hash);
-
       const isPasswordValid = await bcrypt.compare(
         password,
         admin.password_hash,
       );
 
-      console.log('Password valid:', isPasswordValid);
       if (!isPasswordValid) {
         throw new UnauthorizedException('Invalid password');
       }
@@ -55,30 +77,48 @@ export class AdminService {
         [admin.id],
       );
 
+      const userRole: 'admin' | 'viewer' =
+        admin.role === 'viewer' ? 'viewer' : 'admin';
+
       const payload = {
         sub: admin.id,
         username: admin.username,
         email: admin.email,
-        role: 'admin',
+        role: userRole,
       };
 
       const token = this.jwtService.sign(payload);
-      const { password_hash, ...userWithoutPassword } = admin;
-      return { token, user: userWithoutPassword };
+      const user: AdminUser = {
+        id: admin.id,
+        username: admin.username,
+        email: admin.email,
+        name: admin.name,
+        created_at: admin.created_at,
+        last_login: admin.last_login,
+        is_active: admin.is_active,
+        role: userRole,
+      };
+      return { token, user };
     } catch (error) {
-      console.error('Login error:', error);
+      if (!(error instanceof UnauthorizedException)) {
+        console.error('Login error:', error);
+      }
       throw new UnauthorizedException('Login failed');
     }
   }
 
-  // ============================
-  // CREATE ADMIN
-  // ============================
+  /**
+   * Creates a new admin user account with hashed password.
+   * @param {AdminCreateDto} createDto - New admin details.
+   * @returns {Promise<AdminUser>} Created admin user profile.
+   * @throws {BadRequestException} If username/email already exists or password validation fails.
+   */
   async createAdmin(createDto: AdminCreateDto): Promise<AdminUser> {
     const { username, password, name, email } = createDto;
+    this.assertPasswordCanBeHashed(password);
 
     try {
-      const existingUser = await dbPool.query(
+      const existingUser = await dbPool.query<{ id: number }>(
         'SELECT id FROM admin_users WHERE username = $1 OR email = $2',
         [username, email],
       );
@@ -87,30 +127,43 @@ export class AdminService {
         throw new BadRequestException('Username or email already exists');
       }
 
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await bcrypt.hash(password, 12);
 
-      const result = await dbPool.query(
+      const result = await dbPool.query<AdminUser>(
         `INSERT INTO admin_users (username, password_hash, name, email)
          VALUES ($1, $2, $3, $4)
-         RETURNING *`,
+         RETURNING id, username, name, email, created_at, last_login, is_active, role`,
         [username, hashedPassword, name, email],
       );
 
-      const { password_hash, ...userWithoutPassword } = result.rows[0];
-      return userWithoutPassword;
+      const createdAdmin = result.rows[0];
+      return {
+        id: createdAdmin.id,
+        username: createdAdmin.username,
+        name: createdAdmin.name,
+        email: createdAdmin.email,
+        created_at: createdAdmin.created_at,
+        last_login: createdAdmin.last_login,
+        is_active: createdAdmin.is_active,
+        role: createdAdmin.role || 'admin',
+      };
     } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
       console.error('Create admin error:', error);
       throw new BadRequestException('Failed to create admin');
     }
   }
 
-  // ============================
-  // GET ALL ADMINS
-  // ============================
+  /**
+   * Retrieves all registered administrator accounts.
+   * @returns {Promise<AdminUser[]>} List of admin users.
+   */
   async getAllAdmins(): Promise<AdminUser[]> {
     try {
-      const result = await dbPool.query(
-        `SELECT id, username, name, email, created_at, last_login, is_active
+      const result = await dbPool.query<AdminUser>(
+        `SELECT id, username, name, email, created_at, last_login, is_active, role
          FROM admin_users
          ORDER BY created_at DESC`,
       );
@@ -122,13 +175,16 @@ export class AdminService {
     }
   }
 
-  // ============================
-  // GET ADMIN BY ID
-  // ============================
+  /**
+   * Retrieves a specific administrator account by unique ID.
+   * @param {number} id - Admin user ID.
+   * @returns {Promise<AdminUser>} Admin user profile.
+   * @throws {NotFoundException} If admin user is not found.
+   */
   async getAdminById(id: number): Promise<AdminUser> {
     try {
-      const result = await dbPool.query(
-        `SELECT id, username, name, email, created_at, last_login, is_active
+      const result = await dbPool.query<AdminUser>(
+        `SELECT id, username, name, email, created_at, last_login, is_active, role
          FROM admin_users
          WHERE id = $1`,
         [id],
@@ -148,15 +204,20 @@ export class AdminService {
     }
   }
 
-  // ============================
-  // ✅ ADMIN RESET PASSWORD (NO EMAIL, NO OLD PASSWORD)
-  // ============================
+  /**
+   * Resets an administrator user password directly by admin privilege (without requiring current password).
+   * @param {number} userId - Target user ID.
+   * @param {string} newPassword - New password to set.
+   * @returns {Promise<{message: string}>} Success message.
+   * @throws {NotFoundException} If user is not found.
+   */
   async adminResetPassword(
     userId: number,
     newPassword: string,
   ): Promise<{ message: string }> {
+    this.assertPasswordCanBeHashed(newPassword);
     // 1. Check user exists
-    const result = await dbPool.query(
+    const result = await dbPool.query<{ id: number }>(
       'SELECT id FROM admin_users WHERE id = $1 AND is_active = true',
       [userId],
     );
@@ -166,7 +227,7 @@ export class AdminService {
     }
 
     // 2. Hash new password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
 
     // 3. Update password
     await dbPool.query(
@@ -177,9 +238,13 @@ export class AdminService {
     return { message: 'Password reset successfully by admin' };
   }
 
-  // ============================
-  // ✅ USER CHANGE PASSWORD (WITH CURRENT PASSWORD VERIFICATION)
-  // ============================
+  /**
+   * Changes the password for the currently authenticated user after verifying their current password.
+   * @param {number} userId - Authenticated user ID.
+   * @param {ChangePasswordDto} changePasswordDto - Current and new password details.
+   * @returns {Promise<{message: string}>} Success message.
+   * @throws {BadRequestException} If current password is incorrect.
+   */
   async changePassword(
     userId: number,
     changePasswordDto: ChangePasswordDto,
@@ -192,14 +257,10 @@ export class AdminService {
       );
     }
 
-    if (newPassword.length < 6) {
-      throw new BadRequestException(
-        'New password must be at least 6 characters long',
-      );
-    }
+    this.assertPasswordCanBeHashed(newPassword);
 
     // 1. Fetch user from DB with password_hash
-    const result = await dbPool.query(
+    const result = await dbPool.query<AdminPasswordRecord>(
       'SELECT id, password_hash FROM admin_users WHERE id = $1 AND is_active = true',
       [userId],
     );
@@ -221,7 +282,7 @@ export class AdminService {
     }
 
     // 3. Hash new password & update
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
     await dbPool.query(
       'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
       [hashedPassword, userId],
@@ -230,9 +291,12 @@ export class AdminService {
     return { message: 'Password changed successfully' };
   }
 
-  // ============================
-  // ✅ PUBLIC CHANGE PASSWORD (FOR UNAUTHENTICATED USERS ON LOGIN PAGE)
-  // ============================
+  /**
+   * Allows unauthenticated users to change their password from the login page by verifying username and current password.
+   * @param {ChangePasswordDto} dto - Username, current password, and new password.
+   * @returns {Promise<{message: string}>} Success message.
+   * @throws {BadRequestException} If credentials do not match.
+   */
   async changePasswordPublic(
     dto: ChangePasswordDto,
   ): Promise<{ message: string }> {
@@ -244,14 +308,10 @@ export class AdminService {
       );
     }
 
-    if (newPassword.length < 6) {
-      throw new BadRequestException(
-        'New password must be at least 6 characters long',
-      );
-    }
+    this.assertPasswordCanBeHashed(newPassword);
 
     // 1. Fetch user by username
-    const result = await dbPool.query(
+    const result = await dbPool.query<AdminPasswordRecord>(
       'SELECT id, password_hash FROM admin_users WHERE username = $1 AND is_active = true',
       [username],
     );
@@ -273,7 +333,7 @@ export class AdminService {
     }
 
     // 3. Hash new password & update
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
     await dbPool.query(
       'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
       [hashedPassword, user.id],
@@ -282,53 +342,6 @@ export class AdminService {
     return {
       message:
         'Password changed successfully. You can now login with your new password.',
-    };
-  }
-
-  // ============================
-  // ✅ FORGOT PASSWORD (RESET VIA USERNAME OR EMAIL)
-  // ============================
-  async forgotPassword(
-    dto: ForgotPasswordDto,
-  ): Promise<{ message: string }> {
-    const { usernameOrEmail, newPassword } = dto;
-
-    if (!usernameOrEmail || !newPassword) {
-      throw new BadRequestException(
-        'Username/Email and new password are required',
-      );
-    }
-
-    if (newPassword.length < 6) {
-      throw new BadRequestException(
-        'New password must be at least 6 characters long',
-      );
-    }
-
-    // 1. Fetch user by username OR email
-    const result = await dbPool.query(
-      'SELECT id, username, email FROM admin_users WHERE (username = $1 OR email = $1) AND is_active = true',
-      [usernameOrEmail.trim()],
-    );
-
-    if (result.rows.length === 0) {
-      throw new NotFoundException(
-        'No active account found with the provided username or email',
-      );
-    }
-
-    const user = result.rows[0];
-
-    // 2. Hash new password & update
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await dbPool.query(
-      'UPDATE admin_users SET password_hash = $1 WHERE id = $2',
-      [hashedPassword, user.id],
-    );
-
-    return {
-      message:
-        'Password reset successfully! You can now log in with your new password.',
     };
   }
 }

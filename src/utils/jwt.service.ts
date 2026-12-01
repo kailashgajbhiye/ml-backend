@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { getJwtSecret } from '../config/secrets';
 
 @Injectable()
 export class CustomJwtService {
@@ -8,7 +9,7 @@ export class CustomJwtService {
   // Generate JWT token
   generateToken(payload: any): string {
     return this.jwtService.sign(payload, {
-      secret: process.env.JWT_SECRET || 'your-secret-key',
+      secret: getJwtSecret(),
       expiresIn: parseInt(process.env.JWT_EXPIRES_IN ?? '24h'),
     });
   }
@@ -17,9 +18,9 @@ export class CustomJwtService {
   verifyToken(token: string): any {
     try {
       return this.jwtService.verify(token, {
-        secret: process.env.JWT_SECRET || 'your-secret-key',
+        secret: getJwtSecret(),
       });
-    } catch (error) {
+    } catch {
       throw new Error('Invalid token');
     }
   }

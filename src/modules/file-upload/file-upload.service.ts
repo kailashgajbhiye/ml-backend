@@ -1,11 +1,24 @@
 // src/modules/file-upload/file-upload.service.ts
-import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { FileUploadDto } from './dto/file-upload.dto';
-import { FileUploadResponse, FileUploadConfig } from './interfaces/file-upload.interface';
+import {
+  FileUploadResponse,
+  FileUploadConfig,
+} from './interfaces/file-upload.interface';
 import { dbPool } from '../../database/db.pool';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import {
+  extensionForMimeType,
+  validateFileSignature,
+} from '../../utils/uploaded-file.util';
+import { getApiBaseUrl } from '../../config/urls';
 
 @Injectable()
 export class FileUploadService {
@@ -18,10 +31,10 @@ export class FileUploadService {
       'image/webp',
       'application/pdf',
       'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ],
     uploadPath: './uploads',
-    maxFiles: 10
+    maxFiles: 10,
   };
 
   constructor() {
@@ -36,41 +49,93 @@ export class FileUploadService {
     }
 
     if (file.size > this.config.maxFileSize) {
-      throw new BadRequestException(`File size too large. Maximum size is ${this.config.maxFileSize / (1024 * 1024)}MB`);
+      throw new BadRequestException(
+        `File size too large. Maximum size is ${this.config.maxFileSize / (1024 * 1024)}MB`,
+      );
     }
 
     if (!this.config.allowedMimeTypes.includes(file.mimetype)) {
-      throw new BadRequestException(`File type not allowed. Allowed types: ${this.config.allowedMimeTypes.join(', ')}`);
+      throw new BadRequestException(
+        `File type not allowed. Allowed types: ${this.config.allowedMimeTypes.join(', ')}`,
+      );
     }
+    validateFileSignature(file.mimetype, file.buffer);
   }
 
-  private generateUniqueFilename(originalName: string, type?: string): string {
-    const extension = path.extname(originalName);
-    const baseName = path.basename(originalName, extension);
+  private generateUniqueFilename(
+    originalName: string,
+    type: string | undefined,
+    mimeType: string,
+  ): string {
+    const normalizedName = originalName.replace(/\\/g, '/');
+    const extension = extensionForMimeType(mimeType);
+    const baseName =
+      path
+        .basename(normalizedName, extension)
+        .replace(/[^a-z0-9_-]/gi, '_')
+        .slice(0, 80) || 'upload';
     const timestamp = Date.now();
     const randomString = crypto.randomBytes(8).toString('hex');
-    
-    return `${type || 'general'}_${baseName}_${timestamp}_${randomString}${extension}`;
+
+    const safeType = [
+      'trainer',
+      'training',
+      'training_center',
+      'participant',
+    ].includes(type || '')
+      ? type
+      : 'general';
+    return `${safeType}_${baseName}_${timestamp}_${randomString}${extension}`;
   }
 
   private getUploadPath(type?: string): { directory: string; urlPath: string } {
-    const folder = type === 'trainer'
-      ? 'trainer'
-      : ['training', 'training_center', 'participant'].includes(type || '')
-        ? 'training'
-        : '';
+    const folder =
+      type === 'trainer'
+        ? 'trainer'
+        : ['training', 'training_center', 'participant'].includes(type || '')
+          ? 'training'
+          : '';
 
     return {
-      directory: folder ? path.join(this.config.uploadPath, folder) : this.config.uploadPath,
+      directory: folder
+        ? path.join(this.config.uploadPath, folder)
+        : this.config.uploadPath,
       urlPath: folder ? `${folder}/` : '',
     };
   }
 
-  async uploadFile(file: Express.Multer.File, uploadDto: FileUploadDto): Promise<FileUploadResponse> {
+  private resolveUploadPath(relativePath: string): string {
+    const uploadRoot = path.resolve(this.config.uploadPath);
+    const resolvedPath = path.resolve(uploadRoot, relativePath);
+    if (!resolvedPath.startsWith(`${uploadRoot}${path.sep}`)) {
+      throw new BadRequestException('Invalid file path');
+    }
+    return resolvedPath;
+  }
+
+  // ========================================
+  // UPLOAD SINGLE FILE
+  // ========================================
+  async uploadFile(
+    file: Express.Multer.File,
+    uploadDto: FileUploadDto,
+  ): Promise<FileUploadResponse> {
     try {
+      if (
+        uploadDto.type &&
+        !['trainer', 'training', 'training_center', 'participant'].includes(
+          uploadDto.type,
+        )
+      ) {
+        throw new BadRequestException('Upload type is not allowed');
+      }
       this.validateFile(file);
 
-      const uniqueFilename = this.generateUniqueFilename(file.originalname, uploadDto.type);
+      const uniqueFilename = this.generateUniqueFilename(
+        file.originalname,
+        uploadDto.type,
+        file.mimetype,
+      );
       const uploadLocation = this.getUploadPath(uploadDto.type);
       if (!fs.existsSync(uploadLocation.directory)) {
         fs.mkdirSync(uploadLocation.directory, { recursive: true });
@@ -79,7 +144,7 @@ export class FileUploadService {
 
       fs.writeFileSync(filePath, file.buffer);
 
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:5058'}/uploads/${uploadLocation.urlPath}${uniqueFilename}`;
+      const fileUrl = `${getApiBaseUrl()}/uploads/${uploadLocation.urlPath}${uniqueFilename}`;
 
       const response: FileUploadResponse = {
         file_url: fileUrl,
@@ -88,12 +153,16 @@ export class FileUploadService {
         file_type: file.mimetype,
         reference_id: uploadDto.reference_id,
         type: uploadDto.type,
-        uploaded_at: new Date()
+        uploaded_at: new Date(),
       };
 
       // Automatically save to database table based on type
       if (uploadDto.type && uploadDto.reference_id) {
-        await this.saveToDatabase(uploadDto.type, uploadDto.reference_id, fileUrl);
+        await this.saveToDatabase(
+          uploadDto.type,
+          uploadDto.reference_id,
+          fileUrl,
+        );
       }
 
       return response;
@@ -106,10 +175,18 @@ export class FileUploadService {
     }
   }
 
-  async uploadMultipleFiles(files: Express.Multer.File[], uploadDto: FileUploadDto): Promise<FileUploadResponse[]> {
+  // ========================================
+  // UPLOAD MULTIPLE FILES
+  // ========================================
+  async uploadMultipleFiles(
+    files: Express.Multer.File[],
+    uploadDto: FileUploadDto,
+  ): Promise<FileUploadResponse[]> {
     try {
       if (files.length > this.config.maxFiles) {
-        throw new BadRequestException(`Maximum ${this.config.maxFiles} files allowed`);
+        throw new BadRequestException(
+          `Maximum ${this.config.maxFiles} files allowed`,
+        );
       }
 
       const results: FileUploadResponse[] = [];
@@ -128,19 +205,23 @@ export class FileUploadService {
     }
   }
 
-  private async saveToDatabase(type: string, referenceId: number, photoUrl: string): Promise<void> {
+  private async saveToDatabase(
+    type: string,
+    referenceId: number,
+    photoUrl: string,
+  ): Promise<void> {
     try {
       if (type === 'training_center') {
         // referenceId is training_id
         await dbPool.query(
           'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
-          [referenceId, photoUrl]
+          [referenceId, photoUrl],
         );
       } else if (type === 'participant') {
         // referenceId is participant_id, fetch training_id
-        const participantResult = await dbPool.query(
+        const participantResult = await dbPool.query<{ training_id: number }>(
           'SELECT training_id FROM participants WHERE id = $1',
-          [referenceId]
+          [referenceId],
         );
         if (participantResult.rows.length === 0) {
           throw new NotFoundException('Participant not found');
@@ -149,7 +230,7 @@ export class FileUploadService {
 
         await dbPool.query(
           'INSERT INTO training_participant_photos (participant_id, training_id, photo_url, uploaded_at) VALUES ($1, $2, $3, NOW())',
-          [referenceId, trainingId, photoUrl]
+          [referenceId, trainingId, photoUrl],
         );
       }
       // Add more types if needed in future
@@ -159,39 +240,84 @@ export class FileUploadService {
     }
   }
 
+  // ========================================
+  // DELETE FILE
+  // ========================================
   async deleteFile(fileUrl: string): Promise<void> {
     try {
-      const filename = path.basename(fileUrl);
-      const filePath = path.join(this.config.uploadPath, filename);
+      if (!fileUrl) throw new BadRequestException('File URL is required');
+      const apiBaseUrl = getApiBaseUrl();
+      const baseUrl = new URL(apiBaseUrl);
+      const suppliedUrl = new URL(fileUrl, baseUrl);
+      if (suppliedUrl.origin !== baseUrl.origin) {
+        throw new BadRequestException(
+          'File URL must belong to this application',
+        );
+      }
+
+      const uploadMarker = '/uploads/';
+      const markerIndex = suppliedUrl.pathname.indexOf(uploadMarker);
+      if (markerIndex < 0) throw new BadRequestException('Invalid upload URL');
+      const relativePath = decodeURIComponent(
+        suppliedUrl.pathname.slice(markerIndex + uploadMarker.length),
+      );
+      if (relativePath.split(/[\\/]/).some((segment) => segment === '..')) {
+        throw new BadRequestException('Invalid file path');
+      }
+      const filePath = this.resolveUploadPath(relativePath);
 
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
       }
 
       // Remove from photo tables
-      await dbPool.query('DELETE FROM training_center_photos WHERE photo_url = $1', [fileUrl]);
-      await dbPool.query('DELETE FROM training_participant_photos WHERE photo_url = $1', [fileUrl]);
-
+      await dbPool.query(
+        'DELETE FROM training_center_photos WHERE photo_url = $1',
+        [fileUrl],
+      );
+      await dbPool.query(
+        'DELETE FROM training_participant_photos WHERE photo_url = $1',
+        [fileUrl],
+      );
     } catch (error) {
+      if (error instanceof BadRequestException) throw error;
       console.error('File delete error:', error);
       throw new InternalServerErrorException('Failed to delete file');
     }
   }
 
+  // ========================================
+  // GET / DOWNLOAD FILE
+  // ========================================
   async getFile(filename: string): Promise<Buffer> {
     try {
-      const filePath = path.join(this.config.uploadPath, filename);
-      
-      if (!fs.existsSync(filePath)) {
-        throw new BadRequestException('File not found');
+      if (
+        !filename ||
+        filename.includes('/') ||
+        filename.includes('\\') ||
+        filename.includes('..') ||
+        filename !== path.basename(filename) ||
+        filename !== path.win32.basename(filename)
+      ) {
+        throw new BadRequestException('Invalid file name');
+      }
+      const filePath = this.resolveUploadPath(filename);
+
+      try {
+        await fs.promises.access(filePath);
+      } catch {
+        throw new NotFoundException('File not found');
       }
 
-      return fs.readFileSync(filePath);
+      return await fs.promises.readFile(filePath);
     } catch (error) {
-      console.error('Get file error:', error);
-      if (error instanceof BadRequestException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
+      console.error('Get file error:', error);
       throw new InternalServerErrorException('Failed to retrieve file');
     }
   }

@@ -5,6 +5,6 @@ import { TrainingService } from './training.service';
 @Module({
   controllers: [TrainingController],
   providers: [TrainingService],
-  exports: [TrainingService]
+  exports: [TrainingService],
 })
 export class TrainingModule {}

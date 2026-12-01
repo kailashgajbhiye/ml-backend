@@ -5,6 +5,6 @@ import { ParticipantService } from './participant.service';
 @Module({
   controllers: [ParticipantController],
   providers: [ParticipantService],
-  exports: [ParticipantService]
+  exports: [ParticipantService],
 })
 export class ParticipantModule {}

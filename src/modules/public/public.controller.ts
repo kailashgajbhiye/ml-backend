@@ -47,19 +47,24 @@ export class PublicController {
   @Get('gallery/trainers')
   @ApiOperation({
     summary: 'Get Trainers Photo Gallery (Choice 1 Endpoint)',
-    description: 'Retrieves all photos from trainers table and uploads/trainers directory',
+    description:
+      'Retrieves all photos from trainers table and uploads/trainers directory',
   })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
   @ApiResponse({
     status: 200,
-    description: 'List of trainer photos with public URLs and pagination metadata',
+    description:
+      'List of trainer photos with public URLs and pagination metadata',
   })
   async getTrainersGallery(
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 50,
   ) {
-    return this.publicService.getTrainersGallery(Number(page) || 1, Number(limit) || 50);
+    return this.publicService.getTrainersGallery(
+      Number(page) || 1,
+      Number(limit) || 50,
+    );
   }
 
   // =========================================================================
@@ -68,19 +73,24 @@ export class PublicController {
   @Get('gallery/trainings')
   @ApiOperation({
     summary: 'Get Trainings Photo Gallery (Choice 1 Endpoint)',
-    description: 'Retrieves all photos from training center/participant tables and uploads/trainings directory',
+    description:
+      'Retrieves all photos from training center/participant tables and uploads/trainings directory',
   })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
   @ApiResponse({
     status: 200,
-    description: 'List of training photos with public URLs and pagination metadata',
+    description:
+      'List of training photos with public URLs and pagination metadata',
   })
   async getTrainingsGallery(
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 50,
   ) {
-    return this.publicService.getTrainingsGallery(Number(page) || 1, Number(limit) || 50);
+    return this.publicService.getTrainingsGallery(
+      Number(page) || 1,
+      Number(limit) || 50,
+    );
   }
 
   // =========================================================================
@@ -89,9 +99,15 @@ export class PublicController {
   @Get('gallery')
   @ApiOperation({
     summary: 'Get Combined Gallery Photos',
-    description: 'Retrieves photos from both trainers and trainings, with optional category filter',
+    description:
+      'Retrieves photos from both trainers and trainings, with optional category filter',
   })
-  @ApiQuery({ name: 'category', required: false, type: String, enum: ['trainers', 'trainings'] })
+  @ApiQuery({
+    name: 'category',
+    required: false,
+    type: String,
+    enum: ['trainers', 'trainings'],
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
   async getGallery(

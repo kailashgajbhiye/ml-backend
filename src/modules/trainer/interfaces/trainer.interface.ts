@@ -1,12 +1,11 @@
 export interface Trainer {
   id: number;
   name: string;
-  phone?: string;
-  email?: string;
-  bio?: string;
-  profile_image_url?: string;
+  phone?: string | null;
+  email?: string | null;
+  bio?: string | null;
+  profile_image_url?: string | null;
   created_at: Date;
-  
 }
 
 export interface TrainerWithStats extends Trainer {

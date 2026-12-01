@@ -4,7 +4,7 @@ import {
   IsDateString,
   IsNumberString,
   IsNumber,
-  IsIn
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -54,12 +54,28 @@ export class DashboardQueryDto {
   // Date Range Presets
   // ===============================
   @IsOptional()
-  @IsIn(['last_7_days', 'last_30_days', 'last_90_days', 'this_month', 'this_year'])
-  date_range?: 'last_7_days' | 'last_30_days' | 'last_90_days' | 'this_month' | 'this_year';
+  @IsIn([
+    'last_7_days',
+    'last_30_days',
+    'last_90_days',
+    'this_month',
+    'this_year',
+  ])
+  date_range?:
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'last_90_days'
+    | 'this_month'
+    | 'this_year';
 
   // ===============================
   // Training Filters
   // ===============================
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  training_id?: number;
+
   @IsOptional()
   @IsString()
   subject?: string;
@@ -69,13 +85,13 @@ export class DashboardQueryDto {
   status?: string;
 
   @IsOptional()
+  @IsString()
+  training_type?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsNumber()
   trainer_id?: number;
-
-  @IsOptional()
-  @IsString()
-  training_type?: string;
 
   // ===============================
   // Participant Filters
@@ -91,10 +107,6 @@ export class DashboardQueryDto {
   @IsOptional()
   @IsString()
   education?: string;
-
-  @IsOptional()
-  @IsString()
-  gender?: string;
 
   @IsOptional()
   @IsString()

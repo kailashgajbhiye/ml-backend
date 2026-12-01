@@ -1,14 +1,36 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { CreateTrainerDto, UpdateTrainerDto, TrainerQueryDto } from './dto/trainer.dto';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CreateTrainerDto,
+  UpdateTrainerDto,
+  TrainerQueryDto,
+} from './dto/trainer.dto';
 import { dbPool } from '../../database/db.pool';
 import { Trainer } from './interfaces/trainer.interface';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import {
+  extensionForMimeType,
+  validateFileSignature,
+} from '../../utils/uploaded-file.util';
+import { getApiBaseUrl } from '../../config/urls';
+
+export interface TrainerPhotoUploadResult {
+  file_url: string;
+  file_name: string;
+  file_size: number;
+  file_type: string;
+  reference_id: number;
+  type: 'trainer';
+  uploaded_at: Date;
+}
 
 @Injectable()
 export class TrainerService {
-
   // =====================================================
   // CREATE TRAINER WITH IMAGE (NEW – DOES NOT BREAK OLD)
   // =====================================================
@@ -21,9 +43,9 @@ export class TrainerService {
     try {
       // Duplicate checks (same as old createTrainer)
       if (phone) {
-        const existingPhone = await dbPool.query(
+        const existingPhone = await dbPool.query<{ id: number }>(
           'SELECT id FROM trainers WHERE phone = $1',
-          [phone]
+          [phone],
         );
         if (existingPhone.rows.length > 0) {
           throw new BadRequestException('Phone number already exists');
@@ -31,9 +53,9 @@ export class TrainerService {
       }
 
       if (email) {
-        const existingEmail = await dbPool.query(
+        const existingEmail = await dbPool.query<{ id: number }>(
           'SELECT id FROM trainers WHERE email = $1',
-          [email]
+          [email],
         );
         if (existingEmail.rows.length > 0) {
           throw new BadRequestException('Email already exists');
@@ -48,7 +70,8 @@ export class TrainerService {
 
         const uniqueFilename = this.generateUniqueFilename(
           file.originalname,
-          'trainer'
+          'trainer',
+          file.mimetype,
         );
 
         const uploadPath = path.join(process.cwd(), 'uploads', 'trainer');
@@ -56,22 +79,17 @@ export class TrainerService {
           fs.mkdirSync(uploadPath, { recursive: true });
         }
 
-        fs.writeFileSync(
-          path.join(uploadPath, uniqueFilename),
-          file.buffer
-        );
+        fs.writeFileSync(path.join(uploadPath, uniqueFilename), file.buffer);
 
-        profileImageUrl = `${
-          process.env.API_BASE_URL || 'http://localhost:3000'
-        }/uploads/trainer/${uniqueFilename}`;
+        profileImageUrl = `${getApiBaseUrl()}/uploads/trainer/${uniqueFilename}`;
       }
 
       // Insert trainer
-      const result = await dbPool.query(
+      const result = await dbPool.query<Trainer>(
         `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING *`,
-        [name, phone, email, bio, profileImageUrl]
+        [name, phone, email, bio, profileImageUrl],
       );
 
       return result.rows[0];
@@ -87,11 +105,14 @@ export class TrainerService {
   // =====================================================
   // UPLOAD TRAINER PHOTO (EXISTING – UNCHANGED)
   // =====================================================
-  async uploadTrainerPhoto(trainerId: number, file: Express.Multer.File): Promise<any> {
+  async uploadTrainerPhoto(
+    trainerId: number,
+    file: Express.Multer.File,
+  ): Promise<TrainerPhotoUploadResult> {
     try {
       const trainerCheck = await dbPool.query(
         'SELECT id FROM trainers WHERE id = $1',
-        [trainerId]
+        [trainerId],
       );
       if (trainerCheck.rows.length === 0) {
         throw new NotFoundException('Trainer not found');
@@ -99,7 +120,11 @@ export class TrainerService {
 
       this.validateFile(file);
 
-      const uniqueFilename = this.generateUniqueFilename(file.originalname, 'trainer');
+      const uniqueFilename = this.generateUniqueFilename(
+        file.originalname,
+        'trainer',
+        file.mimetype,
+      );
       const uploadPath = path.join(process.cwd(), 'uploads', 'trainer');
 
       if (!fs.existsSync(uploadPath)) {
@@ -109,11 +134,11 @@ export class TrainerService {
       const filePath = path.join(uploadPath, uniqueFilename);
       fs.writeFileSync(filePath, file.buffer);
 
-      const fileUrl = `${process.env.API_BASE_URL || 'http://localhost:3000'}/uploads/trainer/${uniqueFilename}`;
+      const fileUrl = `${getApiBaseUrl()}/uploads/trainer/${uniqueFilename}`;
 
       await dbPool.query(
         'UPDATE trainers SET profile_image_url = $1 WHERE id = $2',
-        [fileUrl, trainerId]
+        [fileUrl, trainerId],
       );
 
       return {
@@ -123,11 +148,14 @@ export class TrainerService {
         file_type: file.mimetype,
         reference_id: trainerId,
         type: 'trainer',
-        uploaded_at: new Date()
+        uploaded_at: new Date(),
       };
     } catch (error) {
       console.error('Upload trainer photo error:', error);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new BadRequestException('Failed to upload trainer photo');
@@ -149,17 +177,28 @@ export class TrainerService {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
     if (!allowedTypes.includes(file.mimetype)) {
       throw new BadRequestException(
-        `File type not allowed. Allowed types: ${allowedTypes.join(', ')}`
+        `File type not allowed. Allowed types: ${allowedTypes.join(', ')}`,
       );
     }
+
+    validateFileSignature(file.mimetype, file.buffer);
   }
 
   // =====================================================
   // GENERATE UNIQUE FILENAME (UNCHANGED)
   // =====================================================
-  private generateUniqueFilename(originalName: string, prefix: string): string {
-    const extension = path.extname(originalName);
-    const baseName = path.basename(originalName, extension);
+  private generateUniqueFilename(
+    originalName: string,
+    prefix: string,
+    mimeType: string,
+  ): string {
+    const normalizedName = originalName.replace(/\\/g, '/');
+    const extension = extensionForMimeType(mimeType);
+    const baseName =
+      path
+        .basename(normalizedName, path.extname(normalizedName))
+        .replace(/[^a-z0-9_-]/gi, '_')
+        .slice(0, 80) || 'image';
     const timestamp = Date.now();
     const randomString = crypto.randomBytes(8).toString('hex');
     return `${prefix}_${baseName}_${timestamp}_${randomString}${extension}`;
@@ -173,9 +212,9 @@ export class TrainerService {
 
     try {
       if (phone) {
-        const existingPhone = await dbPool.query(
+        const existingPhone = await dbPool.query<{ id: number }>(
           'SELECT id FROM trainers WHERE phone = $1',
-          [phone]
+          [phone],
         );
         if (existingPhone.rows.length > 0) {
           throw new BadRequestException('Phone number already exists');
@@ -183,28 +222,28 @@ export class TrainerService {
       }
 
       if (email) {
-        const existingEmail = await dbPool.query(
+        const existingEmail = await dbPool.query<{ id: number }>(
           'SELECT id FROM trainers WHERE email = $1',
-          [email]
+          [email],
         );
         if (existingEmail.rows.length > 0) {
           throw new BadRequestException('Email already exists');
         }
       }
 
-      const result = await dbPool.query(
+      const result = await dbPool.query<Trainer>(
         `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING *`,
-        [name, phone, email, bio, profile_image_url]
+        [name, phone, email, bio, profile_image_url],
       );
 
       return result.rows[0];
     } catch (error) {
-      console.error('Create trainer error:', error);
       if (error instanceof BadRequestException) {
         throw error;
       }
+      console.error('Create trainer error:', error);
       throw new BadRequestException('Failed to create trainer');
     }
   }
@@ -233,48 +272,30 @@ export class TrainerService {
   // }
 
   async getAllTrainers(queryDto: TrainerQueryDto = {}): Promise<Trainer[]> {
-  const { search, page = 1, limit = 10 } = queryDto;
+    const { search, page = 1, limit = 10 } = queryDto;
 
-  // ===== DEBUG START =====
-  const dbInfo = await dbPool.query(`
-    SELECT
-      current_database() AS database,
-      current_schema() AS schema
-  `);
+    let query = `SELECT * FROM trainers WHERE 1=1`;
+    const params: any[] = [];
+    let paramCount = 0;
 
-  console.log("DB INFO:", dbInfo.rows);
+    if (search) {
+      paramCount++;
+      query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
+      params.push(`%${search}%`);
+    }
 
-  const stats = await dbPool.query(`
-    SELECT COUNT(*) AS total,
-           MAX(id) AS max_id
-    FROM trainers
-  `);
+    query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    params.push(limit, (page - 1) * limit);
 
-  console.log("TRAINERS STATS:", stats.rows);
-  // ===== DEBUG END =====
+    const result = await dbPool.query<Trainer>(query, params);
 
-  let query = `SELECT * FROM trainers WHERE 1=1`;
-  const params: any[] = [];
-  let paramCount = 0;
-
-  if (search) {
-    paramCount++;
-    query += ` AND (name ILIKE $${paramCount} OR email ILIKE $${paramCount} OR phone ILIKE $${paramCount})`;
-    params.push(`%${search}%`);
+    return result.rows;
   }
 
-  query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-  params.push(limit, (page - 1) * limit);
-
-  const result = await dbPool.query(query, params);
-
-  return result.rows;
-}
-
   async getTrainerById(id: number): Promise<Trainer> {
-    const result = await dbPool.query(
+    const result = await dbPool.query<Trainer>(
       'SELECT * FROM trainers WHERE id = $1',
-      [id]
+      [id],
     );
 
     if (result.rows.length === 0) {
@@ -284,7 +305,10 @@ export class TrainerService {
     return result.rows[0];
   }
 
-  async updateTrainer(id: number, updateDto: UpdateTrainerDto): Promise<Trainer> {
+  async updateTrainer(
+    id: number,
+    updateDto: UpdateTrainerDto,
+  ): Promise<Trainer> {
     const updates: string[] = [];
     const params: any[] = [];
     let paramCount = 0;
@@ -304,9 +328,9 @@ export class TrainerService {
     paramCount++;
     params.push(id);
 
-    const result = await dbPool.query(
+    const result = await dbPool.query<Trainer>(
       `UPDATE trainers SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`,
-      params
+      params,
     );
 
     if (!result.rows.length) {
@@ -317,9 +341,9 @@ export class TrainerService {
   }
 
   async deleteTrainer(id: number): Promise<void> {
-    const result = await dbPool.query(
+    const result = await dbPool.query<{ id: number }>(
       'DELETE FROM trainers WHERE id = $1 RETURNING id',
-      [id]
+      [id],
     );
 
     if (!result.rows.length) {

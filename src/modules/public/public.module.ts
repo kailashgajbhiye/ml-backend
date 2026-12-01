@@ -6,11 +6,7 @@ import { LocationModule } from '../location/location.module';
 import { TrainingModule } from '../training/training.module';
 
 @Module({
-  imports: [
-    ReportModule,
-    LocationModule,
-    TrainingModule,
-  ],
+  imports: [ReportModule, LocationModule, TrainingModule],
   controllers: [PublicController],
   providers: [PublicService],
 })

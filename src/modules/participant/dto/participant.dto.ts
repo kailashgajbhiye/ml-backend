@@ -1,11 +1,21 @@
-import { IsNumber, IsString, IsNotEmpty, IsOptional, IsEmail, IsEnum, Min, Max, Length,  IsPhoneNumber, IsNumberString } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsEnum,
+  Min,
+  Max,
+  Length,
+  IsNumberString,
+  IsInt,
+} from 'class-validator';
 import { Type } from 'class-transformer';
-
 
 export enum AttendanceStatus {
   PRESENT = 'present',
   ABSENT = 'absent',
-  LATE = 'late'
+  LATE = 'late',
 }
 
 export class CreateParticipantDto {
@@ -24,15 +34,12 @@ export class CreateParticipantDto {
   @Length(10, 15)
   phone?: string;
 
-
-
-
-@IsOptional()
-@Type(() => Number)
-@IsNumber()
-@Min(10)
-@Max(120)
-age?: number;
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(10)
+  @Max(120)
+  age?: number;
 
   @IsString()
   @IsOptional()
@@ -70,16 +77,12 @@ export class UpdateParticipantDto {
   @Length(10, 15)
   phone?: string;
 
-
-
-
-@IsOptional()
-@Type(() => Number)
-@IsNumber()
-@Min(10)
-@Max(120)
-age?: number;
-
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(10)
+  @Max(120)
+  age?: number;
 
   @IsString()
   @IsOptional()
@@ -107,8 +110,18 @@ age?: number;
 
 export class ParticipantQueryDto {
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsNumber()
   training_id?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsNumber()
+  trainer_id?: number;
 
   @IsOptional()
   @IsString()
@@ -131,8 +144,15 @@ export class ParticipantQueryDto {
   attendance_status?: string;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   page?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50000)
   limit?: number;
 }

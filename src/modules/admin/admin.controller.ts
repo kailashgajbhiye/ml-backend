@@ -6,15 +6,14 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  UnauthorizedException,
   Param,
   Req,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
-  ApiResponse,
   ApiBody,
-  ApiHeader,
   ApiBearerAuth,
   ApiParam,
 } from '@nestjs/swagger';
@@ -22,9 +21,9 @@ import { AdminService } from './admin.service';
 import { LoginDto } from './dto/login.dto';
 import { AdminCreateDto } from './dto/admin.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { AdminResetPasswordDto } from './dto/admin-reset-password.dto';
 import { AuthGuard } from '../../utils/auth.guard';
-import { ApiKeyGuard } from '../../utils/api-key.guard';
+import type { AuthenticatedRequest } from '../../utils/auth.guard';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -50,17 +49,15 @@ export class AdminController {
   // CREATE ADMIN
   // ============================
   @Post('create')
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create new admin',
-    description: 'Create a new admin user (API Key required)',
+    description:
+      'Create a new admin user. Requires an authenticated administrator.',
   })
+  @ApiBearerAuth()
   @ApiBody({ type: AdminCreateDto })
-  @ApiHeader({
-    name: 'X-API-Key',
-    required: true,
-  })
   async createAdmin(@Body() createDto: AdminCreateDto) {
     return await this.adminService.createAdmin(createDto);
   }
@@ -98,19 +95,10 @@ export class AdminController {
   @ApiOperation({
     summary: 'Admin reset user password',
     description:
-      'Admin can reset any user password without email or old password',
+      'An authenticated administrator can reset an account password.',
   })
-  @ApiBody({
-    schema: {
-      example: {
-        userId: 3,
-        newPassword: 'Temp@1234',
-      },
-    },
-  })
-  async adminResetPassword(
-    @Body() body: { userId: number; newPassword: string },
-  ) {
+  @ApiBody({ type: AdminResetPasswordDto })
+  async adminResetPassword(@Body() body: AdminResetPasswordDto) {
     return await this.adminService.adminResetPassword(
       body.userId,
       body.newPassword,
@@ -131,10 +119,13 @@ export class AdminController {
   })
   @ApiBody({ type: ChangePasswordDto })
   async changePassword(
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
     @Body() changePasswordDto: ChangePasswordDto,
   ) {
-    const userId = changePasswordDto.userId || req.user?.sub || req.user?.id;
+    const userId = Number(req.user?.sub);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      throw new UnauthorizedException('Invalid authenticated user');
+    }
     return await this.adminService.changePassword(userId, changePasswordDto);
   }
 
@@ -154,24 +145,4 @@ export class AdminController {
   }
 
   // ============================
-  // ✅ PUBLIC FORGOT PASSWORD (UNAUTHENTICATED RESET BY USERNAME OR EMAIL)
-  // ============================
-  @Post('forgot-password')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Public forgot password reset',
-    description:
-      'Allows unauthenticated users to reset forgotten password using username or email',
-  })
-  @ApiBody({ type: ForgotPasswordDto })
-  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
-    return await this.adminService.forgotPassword(forgotPasswordDto);
-  }
-
-  //for development purposes only, to reset the password of the first admin user
-
-  @Post('dev-reset-password')
-  async devResetPassword() {
-    return this.adminService.adminResetPassword(1, 'Admin@123');
-  }
 }

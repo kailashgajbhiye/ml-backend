@@ -6,15 +6,24 @@ import { LocationQueryDto } from '../location/dto/location.dto';
 import { dbPool } from '../../database/db.pool';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getApiBaseUrl } from '../../config/urls';
+
+interface TrainerGalleryRow {
+  id: number;
+  name: string | null;
+  profile_image_url: string;
+}
+
+interface TrainingPhotoRow {
+  id: number;
+  photo_url: string | null;
+  training_title: string | null;
+}
 
 @Injectable()
 export class PublicService {
   private getBaseUrl(): string {
-    if (process.env.API_BASE_URL) {
-      return process.env.API_BASE_URL.replace(/\/$/, '');
-    }
-    const port = process.env.PORT || 3000;
-    return `http://localhost:${port}`;
+    return getApiBaseUrl();
   }
 
   constructor(
@@ -69,13 +78,16 @@ export class PublicService {
 
     // 1. Fetch from Postgres DB (trainers table)
     try {
-      const dbResult = await dbPool.query(
-        `SELECT id, name, profile_image_url FROM trainers WHERE profile_image_url IS NOT NULL AND profile_image_url != '' ORDER BY id DESC`
+      const dbResult = await dbPool.query<TrainerGalleryRow>(
+        `SELECT id, name, profile_image_url FROM trainers WHERE profile_image_url IS NOT NULL AND profile_image_url != '' ORDER BY id DESC`,
       );
 
       for (const row of dbResult.rows) {
         let finalUrl = row.profile_image_url;
-        if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+        if (
+          !finalUrl.startsWith('http://') &&
+          !finalUrl.startsWith('https://')
+        ) {
           finalUrl = `${this.getBaseUrl()}/${finalUrl.replace(/^\//, '')}`;
         }
         galleryItems.push({
@@ -87,7 +99,10 @@ export class PublicService {
         });
       }
     } catch (err) {
-      console.warn('Notice: Could not query trainers database table:', err.message);
+      console.warn(
+        'Notice: Could not query trainers database table:',
+        err instanceof Error ? err.message : String(err),
+      );
     }
 
     // 2. Scan physical uploads/trainer directory
@@ -131,7 +146,10 @@ export class PublicService {
         }
       }
     } catch (err) {
-      console.warn('Notice: Could not read trainers filesystem directory:', err.message);
+      console.warn(
+        'Notice: Could not read trainers filesystem directory:',
+        err instanceof Error ? err.message : String(err),
+      );
     }
 
     const total = galleryItems.length;
@@ -163,17 +181,21 @@ export class PublicService {
 
     // 1. Fetch training center photos & participant photos from Postgres DB
     try {
-      const centerPhotos = await dbPool.query(
+      const centerPhotos = await dbPool.query<TrainingPhotoRow>(
         `SELECT tcp.id, tcp.photo_url, s.name AS training_title 
          FROM training_center_photos tcp 
          LEFT JOIN trainings t ON tcp.training_id = t.id 
          LEFT JOIN subjects s ON t.subject_id = s.id 
-         ORDER BY tcp.id DESC`
+         ORDER BY tcp.id DESC`,
       );
 
       for (const row of centerPhotos.rows) {
         let finalUrl = row.photo_url;
-        if (finalUrl && !finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+        if (
+          finalUrl &&
+          !finalUrl.startsWith('http://') &&
+          !finalUrl.startsWith('https://')
+        ) {
           finalUrl = `${this.getBaseUrl()}/${finalUrl.replace(/^\//, '')}`;
         }
         if (finalUrl) {
@@ -187,17 +209,21 @@ export class PublicService {
         }
       }
 
-      const participantPhotos = await dbPool.query(
+      const participantPhotos = await dbPool.query<TrainingPhotoRow>(
         `SELECT tpp.id, tpp.photo_url, s.name AS training_title 
          FROM training_participant_photos tpp 
          LEFT JOIN trainings t ON tpp.training_id = t.id 
          LEFT JOIN subjects s ON t.subject_id = s.id 
-         ORDER BY tpp.id DESC`
+         ORDER BY tpp.id DESC`,
       );
 
       for (const row of participantPhotos.rows) {
         let finalUrl = row.photo_url;
-        if (finalUrl && !finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+        if (
+          finalUrl &&
+          !finalUrl.startsWith('http://') &&
+          !finalUrl.startsWith('https://')
+        ) {
           finalUrl = `${this.getBaseUrl()}/${finalUrl.replace(/^\//, '')}`;
         }
         if (finalUrl) {
@@ -211,7 +237,10 @@ export class PublicService {
         }
       }
     } catch (err) {
-      console.warn('Notice: Could not query training photos tables:', err.message);
+      console.warn(
+        'Notice: Could not query training photos tables:',
+        err instanceof Error ? err.message : String(err),
+      );
     }
 
     // 2. Scan physical uploads/training directory
@@ -240,7 +269,12 @@ export class PublicService {
       if (fs.existsSync(rootUploads)) {
         const rootFiles = fs.readdirSync(rootUploads);
         for (const file of rootFiles) {
-          if (/^(training|general|participant|location)_.*\.(jpg|jpeg|png|gif|webp)$/i.test(file) || /^\d+\.(jpg|jpeg|png|gif|webp)$/i.test(file)) {
+          if (
+            /^(training|general|participant|location)_.*\.(jpg|jpeg|png|gif|webp)$/i.test(
+              file,
+            ) ||
+            /^\d+\.(jpg|jpeg|png|gif|webp)$/i.test(file)
+          ) {
             const fileUrl = `${this.getBaseUrl()}/uploads/${file}`;
             if (!galleryItems.some((item) => item.url === fileUrl)) {
               galleryItems.push({
@@ -255,7 +289,10 @@ export class PublicService {
         }
       }
     } catch (err) {
-      console.warn('Notice: Could not read trainings filesystem directory:', err.message);
+      console.warn(
+        'Notice: Could not read trainings filesystem directory:',
+        err instanceof Error ? err.message : String(err),
+      );
     }
 
     const total = galleryItems.length;
@@ -275,7 +312,11 @@ export class PublicService {
   // =========================================================================
   // 🖼️ 🔓 UNIFIED GALLERY API (Combined option)
   // =========================================================================
-  async getCombinedGallery(page: number = 1, limit: number = 50, category?: string) {
+  async getCombinedGallery(
+    page: number = 1,
+    limit: number = 50,
+    category?: string,
+  ) {
     if (category === 'trainers') {
       return this.getTrainersGallery(page, limit);
     }

@@ -1,4 +1,15 @@
-import { IsString, IsNotEmpty, IsEmail, IsOptional, Length, IsNumberString } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsEmail,
+  IsOptional,
+  Length,
+  IsNumberString,
+  IsInt,
+  Min,
+  Max,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class CreateTrainerDto {
   @IsString()
@@ -8,8 +19,8 @@ export class CreateTrainerDto {
 
   @IsString()
   @IsOptional()
-  @IsNumberString()  
-  @Length(10, 15)    
+  @IsNumberString()
+  @Length(10, 15)
   phone?: string;
 
   @IsString()
@@ -68,8 +79,15 @@ export class TrainerQueryDto {
   block?: string;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   page?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
   limit?: number;
 }

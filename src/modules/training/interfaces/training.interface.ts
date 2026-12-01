@@ -5,27 +5,29 @@ export interface Training {
   trainer_id: number;
   subject_id: number;
   location_id: number;
-  start_date: Date | string;  
-  end_date?: Date | string;
+  start_date: Date | string;
+  end_date?: Date | string | null;
   max_participants: number;
   actual_participants: number;
   status: TrainingStatus;
+  training_type?: string | null;
   created_at: Date;
 }
 
 export interface TrainingWithDetails extends Training {
-  trainer_name: string;
-  subject_name: string;
+  trainer_name: string | null;
+  subject_name: string | null;
   location_details: {
-    village?: string;
-    block?: string;
-    district?: string;
-    state?: string;
-    latitude?: number;
-    longitude?: number;
-    address_line?: string;
+    village?: string | null;
+    block?: string | null;
+    district?: string | null;
+    state?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    address_line?: string | null;
   };
   total_participants: number;
+  training_images?: string[];
 }
 
 export interface TrainingWithNames {
@@ -38,22 +40,24 @@ export interface TrainingWithNames {
   max_participants: number;
   actual_participants: number;
   status: string;
+  training_type?: string | null;
   created_at: Date;
 
-  trainer_name: string;
-  trainer_profile_image?: string; // ✅ ADD THIS
+  trainer_name: string | null;
+  trainer_profile_image?: string | null;
 
-  subject_name: string;
+  subject_name: string | null;
 
   location_details: {
-    village: string;
-    block: string;
-    district: string;
-    state: string;
+    village: string | null;
+    block: string | null;
+    district: string | null;
+    state: string | null;
     latitude: number | null;
     longitude: number | null;
     address_line: string | null;
   };
 
   total_participants: number;
+  training_images?: string[];
 }
