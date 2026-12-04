@@ -36,14 +36,12 @@ export class ParticipantController {
   constructor(private readonly participantService: ParticipantService) {}
 
   @Post()
-  @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create new participant',
     description:
-      'Register a new participant for a training. Requires a valid JWT token.',
+      'Register a new participant for a training (publicly accessible).',
   })
-  @ApiBearerAuth()
   @ApiBody({
     type: CreateParticipantDto,
     description: 'New participant details',
