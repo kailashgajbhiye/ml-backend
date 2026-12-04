@@ -19,6 +19,7 @@ export enum AttendanceStatus {
 }
 
 export class CreateParticipantDto {
+  @Type(() => Number)
   @IsNumber()
   @IsNotEmpty()
   training_id: number;
