@@ -11,7 +11,6 @@ import { FileUploadModule } from './modules/file-upload/file-upload.module';
 import { ReportModule } from './modules/report/report.module';
 
 
-import { PublicModule } from './modules/public/public.module';
 import { HealthModule } from './modules/health/health.module';
 import { getJwtSecret } from './config/secrets';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
@@ -34,9 +33,6 @@ import { LoggingMiddleware } from './common/middleware/logging.middleware';
     DashboardModule,
     FileUploadModule,
     ReportModule,
-
-
-    PublicModule,
     HealthModule,
   ],
   controllers: [],
