@@ -6,7 +6,8 @@ export interface AdminUser {
   created_at: Date;
   last_login: Date | null;
   is_active: boolean;
-  role: 'admin' | 'viewer';
+  role: 'admin' | 'trainer' | 'viewer';
+  trainer_id?: number;
 }
 
 export interface AdminCredentials extends AdminUser {

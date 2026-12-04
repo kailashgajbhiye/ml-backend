@@ -7,10 +7,12 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { AuthenticatedRequest } from '../../utils/auth.guard';
 import {
   ApiTags,
   ApiOperation,
@@ -301,8 +303,9 @@ export class ParticipantController {
   async updateParticipant(
     @Param('id') id: number,
     @Body() updateDto: UpdateParticipantDto,
+    @Req() req: any,
   ) {
-    return await this.participantService.updateParticipant(id, updateDto);
+    return await this.participantService.updateParticipant(id, updateDto, req.user);
   }
 
   @Delete(':id')
@@ -318,7 +321,10 @@ export class ParticipantController {
   @ApiResponse({ status: 404, description: 'Participant not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  async deleteParticipant(@Param('id') id: number) {
-    await this.participantService.deleteParticipant(id);
+  async deleteParticipant(
+    @Param('id') id: number,
+    @Req() req: any,
+  ) {
+    await this.participantService.deleteParticipant(id, req.user);
   }
 }

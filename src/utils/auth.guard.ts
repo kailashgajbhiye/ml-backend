@@ -12,7 +12,8 @@ export interface AdminJwtPayload {
   sub: number;
   username: string;
   email: string;
-  role: 'admin' | 'viewer';
+  role: 'admin' | 'trainer' | 'viewer';
+  trainer_id?: number;
   iat?: number;
   exp?: number;
 }

@@ -2,7 +2,9 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
+import { AdminJwtPayload } from '../../utils/auth.guard';
 import {
   CreateParticipantDto,
   UpdateParticipantDto,
@@ -395,6 +397,7 @@ RETURNING *`,
   async updateParticipant(
     id: number,
     updateDto: UpdateParticipantDto,
+    user?: AdminJwtPayload,
   ): Promise<Participant> {
     const {
       name,
@@ -408,6 +411,24 @@ RETURNING *`,
     } = updateDto;
 
     try {
+      // Permission Guard for Trainers
+      if (user && user.role === 'trainer' && user.trainer_id) {
+        const existingRecord = await dbPool.query<{ id: number; trainer_id: number }>(
+          'SELECT id, trainer_id FROM participants WHERE id = $1',
+          [id],
+        );
+        if (existingRecord.rows.length === 0) {
+          throw new NotFoundException('Participant not found');
+        }
+        if (
+          existingRecord.rows[0].trainer_id &&
+          existingRecord.rows[0].trainer_id !== user.trainer_id
+        ) {
+          throw new ForbiddenException(
+            'Permission denied: You can only edit participants enrolled by you.',
+          );
+        }
+      }
       // Build dynamic query
       const updates: string[] = [];
       const params: QueryValue[] = [];
@@ -495,15 +516,27 @@ RETURNING *`,
   // ========================================
   // DELETE PARTICIPANT
   // ========================================
-  async deleteParticipant(id: number): Promise<void> {
+  async deleteParticipant(id: number, user?: AdminJwtPayload): Promise<void> {
     try {
-      const participantResult = await dbPool.query<{ training_id: number }>(
-        'SELECT training_id FROM participants WHERE id = $1',
+      const participantResult = await dbPool.query<{ training_id: number; trainer_id: number }>(
+        'SELECT training_id, trainer_id FROM participants WHERE id = $1',
         [id],
       );
 
       if (participantResult.rows.length === 0) {
         throw new NotFoundException('Participant not found');
+      }
+
+      // Permission Guard for Trainers
+      if (user && user.role === 'trainer' && user.trainer_id) {
+        if (
+          participantResult.rows[0].trainer_id &&
+          participantResult.rows[0].trainer_id !== user.trainer_id
+        ) {
+          throw new ForbiddenException(
+            'Permission denied: You can only delete participants enrolled by you.',
+          );
+        }
       }
 
       const training_id = participantResult.rows[0].training_id;
