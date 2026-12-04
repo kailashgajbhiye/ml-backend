@@ -18,6 +18,7 @@ import {
   validateFileSignature,
 } from '../../utils/uploaded-file.util';
 import { getApiBaseUrl } from '../../config/urls';
+import bcrypt from 'bcrypt';
 
 export interface TrainerPhotoUploadResult {
   file_url: string;
@@ -31,6 +32,14 @@ export interface TrainerPhotoUploadResult {
 
 @Injectable()
 export class TrainerService {
+  constructor() {
+    dbPool
+      .query(
+        'ALTER TABLE trainers ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);',
+      )
+      .catch(() => {});
+  }
+
   // =====================================================
   // CREATE TRAINER WITH IMAGE (NEW – DOES NOT BREAK OLD)
   // =====================================================
@@ -38,7 +47,11 @@ export class TrainerService {
     createDto: CreateTrainerDto,
     file?: Express.Multer.File,
   ): Promise<Trainer> {
-    const { name, phone, email, bio } = createDto;
+    const { name, phone, email, bio, password } = createDto as any;
+    let passwordHash: string | null = null;
+    if (password) {
+      passwordHash = await bcrypt.hash(password, 10);
+    }
 
     try {
       // Duplicate checks (same as old createTrainer)
@@ -86,10 +99,10 @@ export class TrainerService {
 
       // Insert trainer
       const result = await dbPool.query<Trainer>(
-        `INSERT INTO trainers (name, phone, email, bio, profile_image_url)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO trainers (name, phone, email, bio, profile_image_url, password_hash)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [name, phone, email, bio, profileImageUrl],
+        [name, phone, email, bio, profileImageUrl, passwordHash],
       );
 
       return result.rows[0];

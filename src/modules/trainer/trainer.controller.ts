@@ -54,6 +54,23 @@ export class TrainerController {
   }
 
   // ============================
+  // PUBLIC REGISTER TRAINER
+  // ============================
+  @Post('register')
+  @UseInterceptors(
+    FileInterceptor('image', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Register new trainer publicly' })
+  async registerTrainer(
+    @Body() createDto: CreateTrainerDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return await this.trainerService.createTrainerWithImage(createDto, file);
+  }
+
+  // ============================
   // GET ALL TRAINERS
   // ============================
   @Get()

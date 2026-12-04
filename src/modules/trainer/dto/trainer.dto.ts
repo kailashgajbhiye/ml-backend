@@ -35,6 +35,11 @@ export class CreateTrainerDto {
 
   @IsString()
   @IsOptional()
+  @Length(4, 72)
+  password?: string;
+
+  @IsString()
+  @IsOptional()
   profile_image_url?: string;
 }
 
