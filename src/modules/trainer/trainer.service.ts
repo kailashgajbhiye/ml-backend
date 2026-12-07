@@ -32,13 +32,7 @@ export interface TrainerPhotoUploadResult {
 
 @Injectable()
 export class TrainerService {
-  constructor() {
-    dbPool
-      .query(
-        'ALTER TABLE trainers ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);',
-      )
-      .catch(() => {});
-  }
+  constructor() {}
 
   // =====================================================
   // CREATE TRAINER WITH IMAGE (NEW – DOES NOT BREAK OLD)

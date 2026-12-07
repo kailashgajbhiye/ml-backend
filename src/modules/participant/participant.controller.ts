@@ -303,7 +303,9 @@ export class ParticipantController {
     @Body() updateDto: UpdateParticipantDto,
     @Req() req: any,
   ) {
-    return await this.participantService.updateParticipant(id, updateDto, req.user);
+    return req?.user
+      ? await this.participantService.updateParticipant(id, updateDto, req.user)
+      : await this.participantService.updateParticipant(id, updateDto);
   }
 
   @Delete(':id')
@@ -323,6 +325,8 @@ export class ParticipantController {
     @Param('id') id: number,
     @Req() req: any,
   ) {
-    await this.participantService.deleteParticipant(id, req.user);
+    return req?.user
+      ? await this.participantService.deleteParticipant(id, req.user)
+      : await this.participantService.deleteParticipant(id);
   }
 }
