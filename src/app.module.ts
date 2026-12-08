@@ -10,7 +10,6 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { FileUploadModule } from './modules/file-upload/file-upload.module';
 import { ReportModule } from './modules/report/report.module';
 
-
 import { HealthModule } from './modules/health/health.module';
 import { getJwtSecret } from './config/secrets';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';

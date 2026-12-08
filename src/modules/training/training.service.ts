@@ -205,11 +205,21 @@ export class TrainingService {
         params.push(location_id);
         query += ` AND t.location_id = $${++paramCount}`;
       }
-      if (district_cd !== undefined && district_cd !== null && String(district_cd).trim() !== '' && !isNaN(Number(district_cd))) {
+      if (
+        district_cd !== undefined &&
+        district_cd !== null &&
+        String(district_cd).trim() !== '' &&
+        !isNaN(Number(district_cd))
+      ) {
         params.push(Number(district_cd));
         query += ` AND l.district_cd = $${++paramCount}`;
       }
-      if (block_cd !== undefined && block_cd !== null && String(block_cd).trim() !== '' && !isNaN(Number(block_cd))) {
+      if (
+        block_cd !== undefined &&
+        block_cd !== null &&
+        String(block_cd).trim() !== '' &&
+        !isNaN(Number(block_cd))
+      ) {
         params.push(Number(block_cd));
         query += ` AND l.block_cd = $${++paramCount}`;
       }
@@ -223,10 +233,7 @@ export class TrainingService {
       }
       if (training_type && String(training_type).trim() !== '') {
         const typeStr = String(training_type).trim();
-        if (
-          typeStr === 'Pilot Phase' ||
-          typeStr === 'Educator Phase'
-        ) {
+        if (typeStr === 'Pilot Phase' || typeStr === 'Educator Phase') {
           params.push(`${typeStr}%`);
           query += ` AND t.training_type ILIKE $${++paramCount}`;
         } else {

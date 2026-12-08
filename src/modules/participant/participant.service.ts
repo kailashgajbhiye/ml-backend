@@ -413,10 +413,10 @@ RETURNING *`,
     try {
       // Permission Guard for Trainers
       if (user && user.role === 'trainer' && user.trainer_id) {
-        const existingRecord = await dbPool.query<{ id: number; trainer_id: number }>(
-          'SELECT id, trainer_id FROM participants WHERE id = $1',
-          [id],
-        );
+        const existingRecord = await dbPool.query<{
+          id: number;
+          trainer_id: number;
+        }>('SELECT id, trainer_id FROM participants WHERE id = $1', [id]);
         if (existingRecord.rows.length === 0) {
           throw new NotFoundException('Participant not found');
         }
@@ -518,10 +518,12 @@ RETURNING *`,
   // ========================================
   async deleteParticipant(id: number, user?: AdminJwtPayload): Promise<void> {
     try {
-      const participantResult = await dbPool.query<{ training_id: number; trainer_id: number }>(
-        'SELECT training_id, trainer_id FROM participants WHERE id = $1',
-        [id],
-      );
+      const participantResult = await dbPool.query<{
+        training_id: number;
+        trainer_id: number;
+      }>('SELECT training_id, trainer_id FROM participants WHERE id = $1', [
+        id,
+      ]);
 
       if (participantResult.rows.length === 0) {
         throw new NotFoundException('Participant not found');

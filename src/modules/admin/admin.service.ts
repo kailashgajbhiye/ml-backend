@@ -16,6 +16,15 @@ import {
 } from './interface/admin.interface';
 import { JwtService } from '@nestjs/jwt';
 
+interface TrainerAuthRow {
+  id: number;
+  phone?: string;
+  email?: string;
+  name?: string;
+  password_hash?: string;
+  created_at?: Date;
+}
+
 /**
  * Service managing administrative authentication, user creation, and password management.
  */
@@ -99,7 +108,7 @@ export class AdminService {
       }
 
       // 2. Try authenticating as Trainer (by Phone, Email, or Name/Username)
-      const trainerResult = await dbPool.query<any>(
+      const trainerResult = await dbPool.query<TrainerAuthRow>(
         'SELECT * FROM trainers WHERE phone = $1 OR email = $1 OR name ILIKE $1',
         [username],
       );
@@ -110,7 +119,10 @@ export class AdminService {
 
         // Check if trainer has a password_hash set
         if (trainer.password_hash) {
-          isTrainerValid = await bcrypt.compare(password, trainer.password_hash);
+          isTrainerValid = await bcrypt.compare(
+            password,
+            trainer.password_hash,
+          );
         } else {
           // If no password_hash column or empty, authenticate against phone/email/PIN
           if (

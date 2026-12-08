@@ -29,7 +29,7 @@ describe('HealthService', () => {
   it('returns service unavailable when PostgreSQL is unreachable', async () => {
     jest
       .mocked(dbPool.query)
-      .mockRejectedValue(new Error('connection refused'));
+      .mockRejectedValue(new Error('connection refused') as never);
 
     await expect(service.check()).rejects.toBeInstanceOf(
       ServiceUnavailableException,

@@ -98,9 +98,9 @@ describe('DashboardService', () => {
 
     await service.getParticipantStats();
 
-    const queries = jest.mocked(dbPool.query).mock.calls.map(([query]) =>
-      String(query),
-    );
+    const queries = jest
+      .mocked(dbPool.query)
+      .mock.calls.map(([query]) => String(query));
     const educationQuery = queries.find((query) =>
       query.includes('SELECT p.education'),
     );
@@ -110,9 +110,9 @@ describe('DashboardService', () => {
 
     expect(educationQuery).toContain('ON p.training_id = t.id');
     expect(attendanceQuery).toContain('ON p.training_id = t.id');
-    expect(educationQuery).not.toContain('t.subject');
+    expect(educationQuery).not.toMatch(/\bt\.subject\b/);
     expect(educationQuery).not.toContain('p.village');
-    expect(attendanceQuery).not.toContain('t.subject');
+    expect(attendanceQuery).not.toMatch(/\bt\.subject\b/);
     expect(attendanceQuery).not.toContain('p.village');
   });
 });

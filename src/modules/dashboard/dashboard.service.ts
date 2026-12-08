@@ -150,10 +150,7 @@ export class DashboardService {
     if (queryDto.training_type) {
       paramCount++;
       const typeStr = String(queryDto.training_type).trim();
-      if (
-        typeStr === 'Pilot Phase' ||
-        typeStr === 'Educator Phase'
-      ) {
+      if (typeStr === 'Pilot Phase' || typeStr === 'Educator Phase') {
         conditions.push(`t.training_type ILIKE $${paramCount}`);
         params.push(`${typeStr}%`);
       } else {

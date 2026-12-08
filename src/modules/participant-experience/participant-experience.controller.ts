@@ -10,7 +10,12 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiParam,
+} from '@nestjs/swagger';
 import { ParticipantExperienceService } from './participant-experience.service';
 import {
   CreateParticipantExperienceDto,
@@ -57,7 +62,10 @@ export class ParticipantExperienceController {
   @ApiOperation({ summary: 'Update participant experience' })
   @ApiBearerAuth()
   @ApiParam({ name: 'id', type: Number })
-  async update(@Param('id') id: number, @Body() dto: UpdateParticipantExperienceDto) {
+  async update(
+    @Param('id') id: number,
+    @Body() dto: UpdateParticipantExperienceDto,
+  ) {
     return await this.service.update(id, dto);
   }
 

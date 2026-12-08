@@ -26,10 +26,20 @@ export interface ParticipantExperienceRecord {
 
 @Injectable()
 export class ParticipantExperienceService {
-  async create(dto: CreateParticipantExperienceDto): Promise<ParticipantExperienceRecord> {
-    const { participant_id, experience_text, rating = 5, is_featured = true } = dto;
+  async create(
+    dto: CreateParticipantExperienceDto,
+  ): Promise<ParticipantExperienceRecord> {
+    const {
+      participant_id,
+      experience_text,
+      rating = 5,
+      is_featured = true,
+    } = dto;
     try {
-      const partCheck = await dbPool.query('SELECT id FROM participants WHERE id = $1', [participant_id]);
+      const partCheck = await dbPool.query(
+        'SELECT id FROM participants WHERE id = $1',
+        [participant_id],
+      );
       if (partCheck.rows.length === 0) {
         throw new BadRequestException('Participant not found');
       }
@@ -103,7 +113,9 @@ export class ParticipantExperienceService {
         LEFT JOIN locations l ON t.location_id = l.id
         WHERE pe.id = $1
       `;
-      const result = await dbPool.query<ParticipantExperienceRecord>(query, [id]);
+      const result = await dbPool.query<ParticipantExperienceRecord>(query, [
+        id,
+      ]);
       if (result.rows.length === 0) {
         throw new NotFoundException('Participant experience not found');
       }
@@ -115,7 +127,10 @@ export class ParticipantExperienceService {
     }
   }
 
-  async update(id: number, dto: UpdateParticipantExperienceDto): Promise<ParticipantExperienceRecord> {
+  async update(
+    id: number,
+    dto: UpdateParticipantExperienceDto,
+  ): Promise<ParticipantExperienceRecord> {
     const { experience_text, rating, is_featured } = dto;
     try {
       const updates: string[] = [];
@@ -155,14 +170,21 @@ export class ParticipantExperienceService {
       return this.findOne(id);
     } catch (error) {
       console.error('Update participant experience error:', error);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      )
+        throw error;
       throw new BadRequestException('Failed to update participant experience');
     }
   }
 
   async remove(id: number): Promise<void> {
     try {
-      const result = await dbPool.query('DELETE FROM participant_experiences WHERE id = $1 RETURNING id', [id]);
+      const result = await dbPool.query(
+        'DELETE FROM participant_experiences WHERE id = $1 RETURNING id',
+        [id],
+      );
       if (result.rows.length === 0) {
         throw new NotFoundException('Participant experience not found');
       }
