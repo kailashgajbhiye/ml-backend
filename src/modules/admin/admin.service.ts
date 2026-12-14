@@ -75,7 +75,7 @@ export class AdminService {
         );
 
         if (!isPasswordValid) {
-          throw new UnauthorizedException('Invalid password');
+          throw new UnauthorizedException('Invalid username or password');
         }
 
         await dbPool.query(
@@ -137,7 +137,7 @@ export class AdminService {
         }
 
         if (!isTrainerValid) {
-          throw new UnauthorizedException('Invalid trainer password or PIN');
+          throw new UnauthorizedException('Invalid username or password');
         }
 
         const payload = {
@@ -164,7 +164,7 @@ export class AdminService {
         return { token, user };
       }
 
-      throw new UnauthorizedException('Invalid username or phone number');
+      throw new UnauthorizedException('Invalid username or password');
     } catch (error) {
       if (!(error instanceof UnauthorizedException)) {
         console.error('Login error:', error);
