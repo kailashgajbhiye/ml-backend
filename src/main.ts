@@ -14,6 +14,9 @@ async function bootstrap() {
   if (process.env.NODE_ENV === 'production') getApiBaseUrl();
   const app = await NestFactory.create(AppModule);
 
+  app.use(express.json({ limit: '50mb' }));
+  app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
   app.enableShutdownHooks();
 
   app.setGlobalPrefix('api');
