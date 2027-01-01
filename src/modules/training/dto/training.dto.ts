@@ -43,11 +43,11 @@ export class CreateTrainingDto {
   @IsNotEmpty()
   location_id: number;
 
-  @IsDateString()
+  @IsString()
   @IsNotEmpty()
   start_date: string;
 
-  @IsDateString()
+  @IsString()
   @IsOptional()
   end_date?: string;
 
@@ -83,11 +83,11 @@ export class UpdateTrainingDto {
   @IsOptional()
   location_id?: number;
 
-  @IsDateString()
+  @IsString()
   @IsOptional()
   start_date?: string;
 
-  @IsDateString()
+  @IsString()
   @IsOptional()
   end_date?: string;
 
