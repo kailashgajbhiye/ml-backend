@@ -428,7 +428,12 @@ export class TrainingService {
       if (!result.rows.length)
         throw new NotFoundException('Training not found');
 
-      if (updateDto.training_image) {
+      if (updateDto.training_image === '' || updateDto.training_image === null) {
+        await dbPool.query(
+          'DELETE FROM training_center_photos WHERE training_id = $1',
+          [id],
+        );
+      } else if (updateDto.training_image) {
         await dbPool.query(
           'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
           [id, updateDto.training_image],
