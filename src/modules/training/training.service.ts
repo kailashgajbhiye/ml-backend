@@ -185,7 +185,7 @@ export class TrainingService {
           l.address_line,
           COALESCE(t.actual_participants, 0) AS total_participants,
           (
-            SELECT COALESCE(json_agg(tcp.photo_url), '[]'::json)
+            SELECT COALESCE(json_agg(json_build_object('id', tcp.id, 'url', tcp.photo_url)), '[]'::json)
             FROM training_center_photos tcp
             WHERE tcp.training_id = t.id
           ) AS training_images
@@ -328,7 +328,7 @@ export class TrainingService {
           l.address_line,
           COALESCE(t.actual_participants, 0) AS total_participants,
           (
-            SELECT COALESCE(json_agg(tcp.photo_url), '[]'::json)
+            SELECT COALESCE(json_agg(json_build_object('id', tcp.id, 'url', tcp.photo_url)), '[]'::json)
             FROM training_center_photos tcp
             WHERE tcp.training_id = t.id
           ) AS training_images

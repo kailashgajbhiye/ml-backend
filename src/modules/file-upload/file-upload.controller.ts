@@ -136,17 +136,23 @@ export class FileUploadController {
   @Delete('training-photo')
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete specific training session photo' })
+  @ApiOperation({ summary: 'Delete specific training session photo by ID or URL' })
   async deleteTrainingPhotoBase64(
     @Query('training_id') trainingId: number,
+    @Query('photo_id') photoId: number,
     @Query('photo_url') photoUrl: string,
   ) {
-    if (photoUrl) {
+    if (photoId) {
+      await dbPool.query(
+        'DELETE FROM training_center_photos WHERE id = $1',
+        [photoId],
+      );
+    } else if (trainingId && photoUrl) {
       await dbPool.query(
         'DELETE FROM training_center_photos WHERE training_id = $1 AND photo_url = $2',
         [trainingId, photoUrl],
       );
-    } else {
+    } else if (trainingId) {
       await dbPool.query(
         'DELETE FROM training_center_photos WHERE training_id = $1',
         [trainingId],
