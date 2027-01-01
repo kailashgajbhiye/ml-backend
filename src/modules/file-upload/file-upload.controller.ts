@@ -132,4 +132,16 @@ export class FileUploadController {
     );
     return { success: true, photo_url: body.photo_url };
   }
+
+  @Delete('training-photo')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete training session photo' })
+  async deleteTrainingPhotoBase64(@Query('training_id') trainingId: number) {
+    await dbPool.query(
+      'DELETE FROM training_center_photos WHERE training_id = $1',
+      [trainingId],
+    );
+    return { success: true, message: 'Training photo deleted successfully' };
+  }
 }

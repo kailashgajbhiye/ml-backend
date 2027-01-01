@@ -32,9 +32,12 @@ async function bootstrap() {
   });
 
   app.enableCors({
-    origin: process.env.CORS_ORIGINS
-      ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
-      : true,
+    origin: (
+      process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173'
+    )
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: false,
     allowedHeaders:
@@ -69,7 +72,7 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, document);
 
   const port = process.env.PORT || 3000;
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port);
   console.log(`🚀 Application running on: http://localhost:${port}`);
   console.log(`📚 Swagger UI: http://localhost:${port}/api`);
   console.log(`🖼️  Uploads available at: http://localhost:${port}/uploads`);
