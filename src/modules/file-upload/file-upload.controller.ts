@@ -133,29 +133,27 @@ export class FileUploadController {
     return { success: true, photo_url: body.photo_url };
   }
 
-  @Delete('training-photo')
+  @Post('training-photo/delete')
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete specific training session photo by ID or URL' })
-  async deleteTrainingPhotoBase64(
-    @Query('training_id') trainingId: number,
-    @Query('photo_id') photoId: number,
-    @Query('photo_url') photoUrl: string,
+  @ApiOperation({ summary: 'Delete specific training session photo by ID or URL (Body)' })
+  async deleteTrainingPhotoBody(
+    @Body() body: { training_id: number; photo_id?: number; photo_url?: string },
   ) {
-    if (photoId) {
+    if (body.photo_id) {
       await dbPool.query(
         'DELETE FROM training_center_photos WHERE id = $1',
-        [photoId],
+        [Number(body.photo_id)],
       );
-    } else if (trainingId && photoUrl) {
+    } else if (body.training_id && body.photo_url) {
       await dbPool.query(
-        'DELETE FROM training_center_photos WHERE training_id = $1 AND photo_url = $2',
-        [trainingId, photoUrl],
+        'DELETE FROM training_center_photos WHERE training_id = $1 AND (photo_url = $2 OR SUBSTRING(photo_url, 1, 100) = SUBSTRING($2, 1, 100))',
+        [Number(body.training_id), body.photo_url],
       );
-    } else if (trainingId) {
+    } else if (body.training_id) {
       await dbPool.query(
         'DELETE FROM training_center_photos WHERE training_id = $1',
-        [trainingId],
+        [Number(body.training_id)],
       );
     }
     return { success: true, message: 'Training photo deleted successfully' };
