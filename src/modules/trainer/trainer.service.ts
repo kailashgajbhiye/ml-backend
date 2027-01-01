@@ -34,9 +34,24 @@ export interface TrainerPhotoUploadResult {
 export class TrainerService {
   constructor() {
     Promise.resolve(
-      dbPool?.query(
-        'ALTER TABLE trainers ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);',
-      ),
+      dbPool?.query(`
+        ALTER TABLE trainers ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
+        CREATE TABLE IF NOT EXISTS training_center_photos (
+          id SERIAL PRIMARY KEY,
+          training_id INT REFERENCES trainings(id) ON DELETE CASCADE,
+          photo_url TEXT,
+          uploaded_at TIMESTAMP DEFAULT NOW()
+        );
+        ALTER TABLE training_center_photos ALTER COLUMN photo_url TYPE TEXT;
+        CREATE TABLE IF NOT EXISTS training_participant_photos (
+          id SERIAL PRIMARY KEY,
+          participant_id INT,
+          training_id INT,
+          photo_url TEXT,
+          uploaded_at TIMESTAMP DEFAULT NOW()
+        );
+        ALTER TABLE training_participant_photos ALTER COLUMN photo_url TYPE TEXT;
+      `),
     ).catch(() => {});
   }
 

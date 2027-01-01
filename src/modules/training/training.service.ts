@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import {
   CreateTrainingDto,
@@ -118,17 +119,22 @@ export class TrainingService {
 
       const newTraining = result.rows[0];
       if (createDto.training_image) {
-        await dbPool.query(
-          'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
-          [newTraining.id, createDto.training_image],
-        );
+        try {
+          await dbPool.query(
+            'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
+            [newTraining.id, createDto.training_image],
+          );
+        } catch (imgErr) {
+          console.error('Failed to save initial training photo:', imgErr);
+        }
       }
 
       return newTraining;
     } catch (error) {
       console.error('Create training error:', error);
-      if (error instanceof BadRequestException) throw error;
-      throw new BadRequestException('Failed to create training');
+      if (error instanceof HttpException) throw error;
+      const errMsg = error instanceof Error ? error.message : 'Failed to create training';
+      throw new BadRequestException(errMsg);
     }
   }
 
@@ -429,15 +435,23 @@ export class TrainingService {
         throw new NotFoundException('Training not found');
 
       if (updateDto.training_image === '' || updateDto.training_image === null) {
-        await dbPool.query(
-          'DELETE FROM training_center_photos WHERE training_id = $1',
-          [id],
-        );
+        try {
+          await dbPool.query(
+            'DELETE FROM training_center_photos WHERE training_id = $1',
+            [id],
+          );
+        } catch (imgErr) {
+          console.error('Failed to delete training photo:', imgErr);
+        }
       } else if (updateDto.training_image) {
-        await dbPool.query(
-          'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
-          [id, updateDto.training_image],
-        );
+        try {
+          await dbPool.query(
+            'INSERT INTO training_center_photos (training_id, photo_url, uploaded_at) VALUES ($1, $2, NOW())',
+            [id, updateDto.training_image],
+          );
+        } catch (imgErr) {
+          console.error('Failed to insert training photo:', imgErr);
+        }
       }
 
       return result.rows[0];
